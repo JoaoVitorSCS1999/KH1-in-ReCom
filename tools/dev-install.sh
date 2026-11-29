@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Local loop for a change that is ready to try in game: the affected tests, the Windows DLL, the DLL
-# installed into the OpenKH mod folder, its version checked. Prints a short summary; full logs go to
+# installed into the OpenKH mod folder, its version checked, and the mods built with openkh-mods when it is
+# installed. Prints a short summary; full logs go to
 # target/dev-install/*.log.
 #
 #   tools/dev-install.sh            # tests + build + install
@@ -44,7 +45,19 @@ fi
 cp "target/x86_64-pc-windows-gnu/$profile/kh1_recom.dll" "$dest"
 got="$(grep -a -o 'mod v0\.[0-9]*\.[0-9]*' "$dest" | head -1 | sed 's/mod v//')"
 if [ "$got" = "$want" ]; then
-  echo "install: $dest = $got (press Build in the Mods Manager if assets changed)"
+  echo "install: $dest = $got"
 else
   echo "install: VERSION MISMATCH: VERSION says $want, the installed DLL says $got"; exit 1
+fi
+
+# Build the mods into the folder Panacea loads, with openkh-mods (the native OpenKH Mods Manager on the
+# command line, JoaoVitorSCS1999/OpenKh-Linux); without it, the Build is pressed in the Mods Manager as before.
+if command -v openkh-mods >/dev/null 2>&1; then
+  if openkh-mods build --game recom >"$logs/openkh-build.log" 2>&1; then
+    echo "openkh build: ok"
+  else
+    echo "openkh build: FAILED (see $logs/openkh-build.log)"; tail -5 "$logs/openkh-build.log"; exit 1
+  fi
+else
+  echo "openkh build: openkh-mods not found; press Build in the Mods Manager"
 fi
