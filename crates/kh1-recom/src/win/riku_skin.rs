@@ -61,17 +61,26 @@ pub unsafe fn chosen(s: &crate::settings::Settings) -> Look {
         dark: s.riku_costume == 1 && unlocked(),
         blade: (s.riku_heart_blade && blade_unlocked()) as u8,
         halloween: s.riku_costume == 2 && halloween_unlocked(),
-        hair: if hair_unlocked(s.riku_hair.min(2)) { s.riku_hair.min(2) } else { 0 },
+        hair: if hair_unlocked(s.riku_hair.min(3)) { s.riku_hair.min(3) } else { 0 },
     }
 }
 
 /// A hair is earned in this save (0.198.33, `crate::riku_unlocks::hair_unlocked`: BBS at Vexen's win, KH2 at Riku Replica I's),
-/// or the debug `all_unlock` (development builds only). Re:CoM's own hair always.
+/// or the debug `all_unlock` (development builds only). Re:CoM's own hair always. DDD hair (3) unlocks when all 7 spells
+/// reach level 3 (mastered magic).
 ///
 /// # Safety
 /// Reads Re:CoM's story variable (main thread).
 pub unsafe fn hair_unlocked(hair: u8) -> bool {
-    hair == 0 || super::settings().all_unlock || super::unlocks::riku_hall_bits().is_some_and(|b| crate::riku_unlocks::hair_unlocked(hair, b))
+    if hair == 0 || super::settings().all_unlock {
+        return true;
+    }
+    if hair == 3 {
+        // DDD hair: check spell levels
+        let levels = super::unlocks::riku_levels();
+        return levels.iter().all(|&l| l == 3);
+    }
+    super::unlocks::riku_hall_bits().is_some_and(|b| crate::riku_unlocks::hair_unlocked(hair, b))
 }
 
 /// The save block's spare bit for "Riku reached Halloween Town" (0.178.0; Riku's own save: bits 1 /
@@ -132,6 +141,7 @@ pub fn preload(manifest: Option<&Path>) {
         }
     };
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    super::ddd_fx::preload(&dir);
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let guard_files = rs::riku_guard(&text) && ["PLAYER/0101/PL0101.ANN", "PLAYER/0111/PL0111.ANN"].iter().all(|f| f.split('/').fold(dir.clone(), |p, x| p.join(x)).is_file());
     GUARD_FILES.store(guard_files, Ordering::Relaxed);
@@ -460,7 +470,7 @@ pub unsafe fn refresh(b: usize) {
         // Only the setting (no live change: the old player may be gone during a room build).
         let _ = super::store_item(crate::menu::Item::Costume, 0);
     }
-    if !hair_unlocked(s.riku_hair.min(2)) {
+    if !hair_unlocked(s.riku_hair.min(3)) {
         log(&format!("riku skin: the {} hair chosen, but this save hasn't earned it yet (BBS: Vexen's win; KH2: Riku Replica I's): Re:CoM's hair", if s.riku_hair == 1 { "KH2" } else { "BBS" }));
         let _ = super::store_item(crate::menu::Item::Hair, 0);
     }

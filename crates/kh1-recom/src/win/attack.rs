@@ -775,7 +775,7 @@ unsafe fn recom_pair(coll: usize, list: usize) -> i32 {
     if let Some(r) = blade_guard_pair(coll, list) {
         return r;
     }
-    let r = orig::<PairFn>(&ORIG_PAIR)(coll, list);
+    let r = player_pair(coll, list);
     if r == 0 {
         return r;
     }
@@ -786,7 +786,7 @@ unsafe fn recom_pair(coll: usize, list: usize) -> i32 {
 unsafe fn pair_unguarded(pl: usize, coll: usize, list: usize) -> i32 {
     let f: u32 = rd(pl + BODY_GUARD);
     wr(pl + BODY_GUARD, f & !1);
-    let r = orig::<PairFn>(&ORIG_PAIR)(coll, list);
+    let r = player_pair(coll, list);
     wr(pl + BODY_GUARD, rd::<u32>(pl + BODY_GUARD) | (f & 1));
     r
 }
@@ -914,7 +914,7 @@ unsafe fn blade_guard_pair(coll: usize, list: usize) -> Option<i32> {
     // (on at ±100° while his guard is live, `set_guard`) answers it. KH1's types / priorities that get
     // through a guard still get through; from behind it is not blocked. Sora keeps KH1's blade rule.
     if on_blade.is_none() && mv::is_main_riku(pl) && !kh1_through && faces.is_some_and(|f| f.0) {
-        let r = orig::<PairFn>(&ORIG_PAIR)(coll, list);
+        let r = player_pair(coll, list);
         if r == 2 {
             kh1_guard_log(pl, || format!("blocked in front (off the blade, Re:CoM's body guard): {owner:#x}"));
         }
@@ -951,7 +951,7 @@ unsafe fn blade_guard_pair(coll: usize, list: usize) -> Option<i32> {
     // apply on his body with the blade's contact (the attack's shape `+0x30..+0x60`, as Sora's swing
     // path leaves it before its apply; which shape a test writes its contact to: Assumption, the
     // third argument, as `spheres_meet` reads it).
-    let mut r = orig::<PairFn>(&ORIG_PAIR)(coll, list);
+    let mut r = player_pair(coll, list);
     if r == 0 {
         let node = pl + 0x690;
         if rd::<i32>(node + 0x10) == 0 {
@@ -1025,6 +1025,38 @@ unsafe fn guard_faces_of(pl: usize, obj: usize) -> Option<(bool, bool, f32)> {
 }
 
 pub unsafe extern "win64" fn pair_dispatch(coll: usize, list: usize) -> i32 {
+    MEMBER_HIT.store(false, Ordering::Relaxed);
+    let r = dispatch(coll, list);
+    // A party member alone was hit: the game still hears of the hit (a shot ends on it).
+    if r == 0 && MEMBER_HIT.load(Ordering::Relaxed) {
+        1
+    } else {
+        r
+    }
+}
+
+/// This dispatch hit a party member's body and not the player's.
+static MEMBER_HIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Re:CoM's dispatch, its result as it is for the player: the player list also holds the party
+/// members' bodies, so with members out a hit counts only if the player's own body recorded it
+/// (its hit ring index `body+0xB4` moved).
+unsafe fn player_pair(coll: usize, list: usize) -> i32 {
+    let pl: usize = rd(va(base(), data::MAIN_PLAYER));
+    let shared = super::field_follower::has_members()
+        && pl != 0
+        && list != 0
+        && list == rd::<usize>(va(base(), crate::guard::PLAYER_LIST));
+    let ring = if shared { rd::<i32>(pl + 0x690 + 0xB4) } else { 0 };
+    let r = orig::<PairFn>(&ORIG_PAIR)(coll, list);
+    if shared && r == 1 && rd::<i32>(pl + 0x690 + 0xB4) == ring {
+        MEMBER_HIT.store(true, Ordering::Relaxed);
+        return 0;
+    }
+    r
+}
+
+unsafe fn dispatch(coll: usize, list: usize) -> i32 {
     if !mv::kh1_on() {
         return recom_pair(coll, list);
     }

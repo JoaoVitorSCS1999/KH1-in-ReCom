@@ -33,14 +33,22 @@ pub enum Won {
 /// os pontos mais importântes para diversão, então por isso as nossas features de costméticos precisam ser desbloqueádas a
 /// partir da narrativa ou de ações específicas nos jogos"; "um defeito MUITO comum dos jogos é liberar os cosméticos APÓS o
 /// endgame ... precisa estar contida no loop principal"; to "BBS at Vexen (B10), KH2 at Riku Replica I (B8)": "perfeito,
-/// sim!"). `hair`: the `riku_hair` setting (0 Re:CoM's, 1 KH2, 2 BBS); `bits`: Re:CoM's story int (0, 0x2A), whose 0x80 is
-/// Vexen's hall win and 0x400 Riku Replica I's (Checked (decomp + exe + files), [`COUNTED`]).
+/// sim!"). `hair`: the `riku_hair` setting (0 Re:CoM's, 1 KH2, 2 BBS, 3 DDD); `bits`: Re:CoM's story int (0, 0x2A), whose 0x80 is
+/// Vexen's hall win and 0x400 Riku Replica I's (Checked (decomp + exe + files), [`COUNTED`]). The DDD hair unlocks when all
+/// 7 spells reach level 3 (mastered magic).
 pub fn hair_unlocked(hair: u8, bits: u32) -> bool {
     match hair {
         0 => true,
         1 => bits & HAIR_KH2_WIN != 0,
-        _ => bits & HAIR_BBS_WIN != 0,
+        2 => bits & HAIR_BBS_WIN != 0,
+        3 => false, // DDD hair: checked separately via hair_ddd_unlocked(levels)
+        _ => false,
     }
+}
+
+/// Whether the DDD hair is unlocked: all 7 spells at level 3 (mastered magic).
+pub fn hair_ddd_unlocked(levels: &[u8; SPELLS]) -> bool {
+    levels.iter().all(|&l| l == 3)
 }
 
 /// Riku Replica I's hall bit: the KH2 hair. Vexen's: the BBS hair.
@@ -112,8 +120,11 @@ mod tests {
     #[test]
     fn hairs_are_earned_at_vexen_and_the_replica() {
         use super::hair_unlocked;
+        for id in 3..=u8::MAX {
+            assert!(!hair_unlocked(id, u32::MAX));
+        }
         // New game: only Re:CoM's hair.
-        assert!(hair_unlocked(0, 0) && !hair_unlocked(1, 0) && !hair_unlocked(2, 0));
+        assert!(hair_unlocked(0, 0) && !hair_unlocked(1, 0) && !hair_unlocked(2, 0) && !hair_unlocked(3, 0));
         // Vexen (0x80): BBS; Riku Replica I (0x400): KH2; the other's bit alone does not open it.
         assert!(hair_unlocked(2, 0x80) && !hair_unlocked(1, 0x80));
         assert!(hair_unlocked(1, 0x400) && !hair_unlocked(2, 0x400));
@@ -163,5 +174,16 @@ mod tests {
         let (_, w) = derive(-1, |_| false, 0x8000_0000);
         assert_eq!(w, 1, "Replica II's bit");
         assert!(tracked(0x6D) && tracked(0x75) && !tracked(0x71), "Vexen's card is not his signal");
+    }
+
+    #[test]
+    fn ddd_hair_requires_all_spells_at_level_3() {
+        use super::hair_ddd_unlocked;
+        // Not all at level 3
+        assert!(!hair_ddd_unlocked(&[3, 3, 3, 3, 3, 3, 2]));
+        assert!(!hair_ddd_unlocked(&[3, 3, 3, 3, 3, 2, 3]));
+        assert!(!hair_ddd_unlocked(&[2; 7]));
+        // All at level 3
+        assert!(hair_ddd_unlocked(&[3; 7]));
     }
 }

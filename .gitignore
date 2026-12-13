@@ -7,6 +7,8 @@ target/
 # Game-made files, so OpenKH's git update (fetch + hard reset) never meets them:
 # - the DLL's first-launch build and its stamp (docs/openkh-github-install.md);
 /generated/
+# - the player's own copy of DDD files (game data: never commit);
+/ddd-cache/
 # - the asset step's outputs when they sit in the mod's own folder (a hand-made mod folder, the
 #   owner's manual workflow: docs/kh1-recom-assets.md), and the DLL copied next to them.
 /PLAYER/

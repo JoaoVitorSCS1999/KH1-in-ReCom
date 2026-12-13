@@ -1341,7 +1341,7 @@ pub(crate) mod tests {
         let (gm, gd) = (k1.read("xa_ex_1010.mset").unwrap(), k1.read("xa_ex_1010.mdls").unwrap());
         let (am, ad) = (k1.read("xa_ex_1580.mset").unwrap(), k1.read("xa_ex_1580.mdls").unwrap());
         let terra = crate::terra::read_terra(&g, &keys).ok();
-        let gsrc = crate::riku_skin::GuardSource { mset: &gm, mdls: &gd, ansem: Some((&am, &ad)), terra: terra.as_ref().map(|(k, c)| (k, c.as_slice())) };
+        let gsrc = crate::riku_skin::GuardSource { mset: &gm, mdls: &gd, ansem: Some((&am, &ad)), terra: terra.as_ref().map(|(k, c)| (k, c.as_slice())), ddd: None };
         let skin = crate::riku_skin::build_with(&arc, &keys, 101, 201, 121, Some(&gsrc)).unwrap();
         let get = |ext: &str| skin.files.iter().find(|f| f.0 == crate::riku_skin::path(121, ext)).unwrap().1.clone();
         let mdl0 = get("MDL");

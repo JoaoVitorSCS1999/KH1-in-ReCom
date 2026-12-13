@@ -376,6 +376,8 @@ pub unsafe extern "win64" fn group_load(ch: u32) {
     // the char -> group table.
     super::riku_skin::refresh(base());
     super::sora_costume::refresh(base());
+    // Riku's magic files with DDD's pictures, in his story only (before anything of the room is queued)
+    super::ddd_fx::apply(base(), super::stats::riku_story());
     orig::<GroupLoadFn>(&ORIG_GROUP_LOAD)(ch);
     // Riku's costume: the menu's model now follows the group just queued.
     super::riku_skin::sync_menu(base());

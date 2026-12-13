@@ -106,7 +106,7 @@ pub fn parse(text: &str) -> Result<Vec<Skin>, String> {
             return Err(format!("kh1-riku-skin.json: skin {skin}: blade {blade}"));
         }
         let blade = blade as u8;
-        let hair = s.get("hair").and_then(|b| b.as_u32()).unwrap_or(0).min(2) as u8;
+        let hair = s.get("hair").and_then(|b| b.as_u32()).unwrap_or(0).min(3) as u8;
         if !RIKU_GROUPS.contains(&riku) || (!dark && blade == 0 && hair == 0) || out.iter().any(|o: &Skin| (o.riku == riku && o.dark == dark && o.blade == blade && o.hair == hair) || o.skin == skin) {
             return Err(format!("kh1-riku-skin.json: skin {skin} for group {riku}"));
         }
@@ -247,7 +247,7 @@ pub fn dark_mode(text: &str) -> Vec<Skin> {
         let (Some(dark), Some(skin), Some(hair)) = (g("dark"), g("skin"), g("hair")) else { continue };
         let (Ok(dark), Ok(skin), Ok(hair), Ok(blade)) = (u16::try_from(dark), u16::try_from(skin), u8::try_from(hair), u8::try_from(g("blade").unwrap_or(0))) else { continue };
         let ours = skin > 0 && skin < END && !DARK_GROUPS.contains(&skin) && !RIKU_GROUPS.contains(&skin);
-        let look = hair <= 2 && (blade as usize) < BLADES.len() && (hair, blade) != (0, 0);
+        let look = hair <= 3 && (blade as usize) < BLADES.len() && (hair, blade) != (0, 0);
         if DARK_GROUPS.contains(&dark) && ours && look && !out.iter().any(|o| (o.riku == dark && o.hair == hair && o.blade == blade) || o.skin == skin) {
             out.push(Skin { riku: dark, skin, dark: true, blade, hair });
         }
@@ -280,10 +280,10 @@ pub fn dark_packs(text: &str) -> Vec<(u16, u16)> {
 }
 
 /// The battle Dark Riku's hair groups that can be used: KH2's (hair 1, 139 bones) only when every pack of [`DARK_PACK_SOURCES`] has
-/// its copy (else his sleights would freeze him); BBS's (128 bones) always.
+/// its copy (else his sleights would freeze him); BBS's (128 bones) and DDD's (128 bones) always.
 pub fn dark_mode_usable(dm: Vec<Skin>, packs: &[(u16, u16)]) -> Vec<Skin> {
     let all = DARK_PACK_SOURCES.iter().all(|g| packs.iter().any(|p| p.0 == *g));
-    dm.into_iter().filter(|s| s.hair != 1 || all).collect()
+    dm.into_iter().filter(|s| (s.hair != 1 && s.hair != 3) || all).collect()
 }
 
 /// The table's entries for chars 5 / 6 (the battle's Dark Riku) in Riku's look: the hair and the blade carry over, the attire is his
@@ -515,5 +515,27 @@ mod tests {
         assert!(riku_cast(r#"{"format": 1, "skins": [], "riku_guard": false, "riku_cast": true}"#));
         assert!(!riku_cast(r#"{"format": 1, "skins": [], "riku_guard": true}"#), "older manifests: no cast clips");
         assert!(!riku_guard(r#"{"format": 1, "skins": [{"riku": 101, "skin": 121}]}"#), "older manifests: no guard");
+    }
+}
+
+#[cfg(test)]
+mod ddd_hair_manifest {
+    /// The DDD hair (3) is its own look: clamped to 2 it repeated the BBS skin, the whole manifest was refused and Riku
+    /// lost his Guard and cast clips (his Guard played Re:CoM's clash recoil).
+    #[test]
+    fn ddd_hair_does_not_refuse_the_manifest() {
+        let text = r#"{"format":1,"riku_guard":true,"skins":[{"riku":101,"skin":183,"dark":false,"blade":0,"hair":2},{"riku":101,"skin":218,"dark":false,"blade":0,"hair":3}],"dark_mode":[{"dark":201,"skin":226,"hair":3,"blade":0}]}"#;
+        let skins = super::parse(text).unwrap();
+        assert_eq!((skins[0].hair, skins[1].hair), (2, 3));
+        assert_eq!(super::dark_mode(text).len(), 1);
+    }
+
+    #[test]
+    fn installed_manifest_reads() {
+        let Some(path) = std::env::var_os("KH1_RECOM_MANIFEST") else { return };
+        let text = std::fs::read_to_string(path).unwrap();
+        let skins = super::parse(&text).unwrap();
+        eprintln!("{} skins, {} dark mode", skins.len(), super::dark_mode(&text).len());
+        assert!(super::riku_guard(&text) && super::riku_cast(&text));
     }
 }

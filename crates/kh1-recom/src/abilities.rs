@@ -969,6 +969,8 @@ pub mod page {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Owner {
         Sora,
+        /// Donald (0) and Goofy (1), after Sora as KH1 lists them, once they joined.
+        Member(usize),
         Shared,
         /// Enemy Skills (owner, 2026-11-03: "let the enemy cards have their own separate section
         /// in the ability tabs called "Enemy Skills""): every [`Source::Card`] ability.
@@ -1013,6 +1015,8 @@ pub mod page {
     pub enum Label {
         Owner(Owner),
         Ability(usize),
+        /// A member's ability: who, and its place in his learned list.
+        MemberAbility(usize, usize),
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1045,6 +1049,10 @@ pub mod page {
         Refused(usize),
         /// Its effect isn't built yet ([`super::built`]): never equipped (error sound).
         NotBuilt(usize),
+        /// A member's ability was equipped or removed (`Screen::party` holds it; the caller saves).
+        Member,
+        /// Not enough of the member's AP.
+        MemberRefused,
         /// Back to the owner list (sound 4).
         Back,
         /// Close the page.
@@ -1057,13 +1065,41 @@ pub mod page {
         pub owner: Option<usize>,
         pub owner_cursor: i32,
         pub cursor: i32,
+        pub party: [crate::party_abilities::Member; 2],
     }
 
     impl Screen {
+        /// The owner rows: [`OWNERS`], with the members who joined after Sora.
+        pub fn owners(&self) -> Vec<Owner> {
+            let mut v = OWNERS.to_vec();
+            for k in (0..2).rev().filter(|&k| self.party[k].met) {
+                v.insert(1, Owner::Member(k));
+            }
+            v
+        }
+
+        /// The owner whose list is open.
+        fn open_owner(&self) -> Option<Owner> {
+            self.owner.map(|o| self.owners()[o])
+        }
+
         pub fn rows(&self, s: &State) -> Vec<Row> {
-            match self.owner {
-                None => OWNERS.iter().map(|&o| Row { label: Label::Owner(o), grey: list(o, s).is_empty(), marked: false }).collect(),
-                Some(o) => list(OWNERS[o], s)
+            let empty = |o: Owner| match o {
+                Owner::Member(k) => self.party[k].len == 0,
+                o => list(o, s).is_empty(),
+            };
+            match self.open_owner() {
+                None => self.owners().into_iter().map(|o| Row { label: Label::Owner(o), grey: empty(o), marked: false }).collect(),
+                Some(Owner::Member(k)) => {
+                    let m = &self.party[k];
+                    (0..m.len as usize)
+                        .map(|i| {
+                            let on = m.is_equipped(i);
+                            Row { label: Label::MemberAbility(k, i), grey: !on && !m.can_equip(i), marked: on }
+                        })
+                        .collect()
+                }
+                Some(owner) => list(owner, s)
                     .into_iter()
                     .map(|i| {
                         let on = s.equipped & (1 << i) != 0;
@@ -1094,8 +1130,8 @@ pub mod page {
 
         /// The highlighted ability.
         pub fn ability(&self, s: &State) -> Option<usize> {
-            let o = self.owner?;
-            list(OWNERS[o], s).get(self.cursor.max(0) as usize).copied()
+            let o = self.open_owner()?;
+            list(o, s).get(self.cursor.max(0) as usize).copied()
         }
 
         /// Confirm: open an owner's list (on its first row), or toggle the highlighted ability
@@ -1103,8 +1139,13 @@ pub mod page {
         pub fn confirm(&mut self, s: &mut State) -> Outcome {
             match self.owner {
                 None => {
-                    let o = self.owner_cursor.clamp(0, OWNERS.len() as i32 - 1) as usize;
-                    if list(OWNERS[o], s).is_empty() {
+                    let owners = self.owners();
+                    let o = self.owner_cursor.clamp(0, owners.len() as i32 - 1) as usize;
+                    let nothing = match owners[o] {
+                        Owner::Member(k) => self.party[k].len == 0,
+                        owner => list(owner, s).is_empty(),
+                    };
+                    if nothing {
                         return Outcome::Empty;
                     }
                     self.owner = Some(o);
@@ -1112,6 +1153,16 @@ pub mod page {
                     Outcome::Opened
                 }
                 Some(_) => {
+                    if let Some(Owner::Member(k)) = self.open_owner() {
+                        let i = self.cursor.max(0) as usize;
+                        let m = &mut self.party[k];
+                        return if m.is_equipped(i) || m.can_equip(i) {
+                            m.equipped ^= 1 << i;
+                            Outcome::Member
+                        } else {
+                            Outcome::MemberRefused
+                        };
+                    }
                     let Some(i) = self.ability(s) else { return Outcome::Nothing };
                     let bit = 1 << i;
                     if s.equipped & bit != 0 {
@@ -1141,6 +1192,12 @@ pub mod page {
         /// The status panel's values: AP (KH1's panel: AP left / max AP), the highlighted
         /// ability's cost, the AP used / max AP.
         pub fn status(&self, s: &State) -> [String; 3] {
+            if let Some(Owner::Member(k)) = self.open_owner() {
+                let m = &self.party[k];
+                let cost = m.costs.get(self.cursor.max(0) as usize).map_or_else(|| "-".to_string(), |c| c.to_string());
+                let used = m.used_ap();
+                return [format!("{}/{}", m.max_ap.saturating_sub(used), m.max_ap), cost, format!("{used}/{}", m.max_ap)];
+            }
             let max = s.max_ap();
             let cost = self.ability(s).map_or_else(|| "-".to_string(), |i| ALL[i].ap.to_string());
             [format!("{}/{max}", ap_left(s.equipped, max)), cost, format!("{}/{max}", used_ap(s.equipped))]

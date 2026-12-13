@@ -74,6 +74,11 @@ pub fn kh2(game: &Path, keys: KeyTable) -> Result<Install> {
     Ok(Install::with_archives(game, keys, &kh1_formats::egs::KH2_ARCHIVES)?)
 }
 
+/// DDD's archives (any DDD file by name, e.g. `chara/pc/p_ex02/mig/0/bin/p_ex020.pmo`).
+pub fn ddd(game: &Path, keys: KeyTable) -> Result<Install> {
+    Ok(Install::with_archives(game, keys, &["kh3d_first", "kh3d_second", "kh3d_third", "kh3d_fourth"])?)
+}
+
 /// Sora's per-motion sound events in `Recom.pkg`.
 pub const SORA_SES: &str = "PLAYER/0001/PL0001.SES";
 /// Sora's per-motion effect events (M13 stage 3).

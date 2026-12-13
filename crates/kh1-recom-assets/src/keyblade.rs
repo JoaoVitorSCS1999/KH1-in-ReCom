@@ -765,8 +765,8 @@ mod tests {
     fn new_names_are_not_in_recom_hed() {
         let names = new_resource_names();
         // 16 KH1 groups (21..=36) with four files, 6 KH2 groups (38..=43) with two, Riku's two
-        // skin groups (121, 131), four Keyblade groups (141..=171) and (0.188.0, 0.194.0) four hair groups (182, 192, 183, 193), (0.197.2) four Halloween Town ones (186, 196, 187, 197), (0.198.7) eight Dark Form skin ones (184..199), (0.198.30) the battle Dark Riku's two (205, 206), (0.198.32) his two KH2 ones (207, 208), (0.198.36) his six with the Keyblade of Heart (209, 210, 212, 213, 216, 217), each with six.
-        assert_eq!(names.len(), 16 * 4 + 6 * 2 + 32 * 6 + 8 + 11, "(0.197.4) and eight event pack copies, (0.198.32) eleven of Dark Riku's packs");
+        // skin groups (121, 131), four Keyblade groups (141..=171) and (0.188.0, 0.194.0) four hair groups (182, 192, 183, 193), (0.197.2) four Halloween Town ones (186, 196, 187, 197), (0.198.7) eight Dark Form skin ones (184..199), (0.198.30) the battle Dark Riku's two (205, 206), (0.198.32) his two KH2 ones (207, 208), (0.198.36) his six with the Keyblade of Heart (209, 210, 212, 213, 216, 217), (0.199.0) four DDD hair ones (226, 227, 228, 229), each with six.
+        assert_eq!(names.len(), 16 * 4 + 6 * 2 + 36 * 6 + 8 + 11, "(0.197.4) and eight event pack copies, (0.198.32) eleven of Dark Riku's packs, (0.199.0) four DDD hair ones");
         assert!(names.contains(&"PLAYER/0208/PL0208.MDL".to_string()) && names.contains(&"PLAYER/1413/PL1413.ANN".to_string()) && names.contains(&"PLAYER/4183/PL4183.ANN".to_string()));
         assert!(names.contains(&"PLAYER/0205/PL0205.ANN".to_string()) && names.contains(&"raw/PLAYER/0206/PL0206.TXA".to_string()));
         assert!(["PLAYER/0209/PL0209.MDL", "raw/PLAYER/0210/PL0210.RTM", "PLAYER/0213/PL0213.ANN", "PLAYER/0217/PL0217.SES"].iter().all(|n| names.contains(&n.to_string())) && !names.iter().any(|n| n.contains("/0214/") || n.contains("/0215/")));

@@ -123,6 +123,16 @@ pub fn euler_xyz(r: &M3, near: Option<[f64; 3]>) -> [f64; 3] {
     let sb = (-r[0][2]).clamp(-1.0, 1.0);
     let b = sb.asin();
     let cb = b.cos();
+    if cb <= 1e-4 {
+        let c = near.map_or(0.0, |p| p[2]);
+        let mut a = (r[1][0] / sb).atan2(r[1][1]) + sb.signum() * c;
+        let mut b = std::f64::consts::FRAC_PI_2 * sb.signum();
+        if let Some(p) = near {
+            a += ((p[0] - a) / (2.0 * PI)).round() * 2.0 * PI;
+            b += ((p[1] - b) / (2.0 * PI)).round() * 2.0 * PI;
+        }
+        return [a, b, c];
+    }
     let (a, c) = if cb > 1e-9 {
         (r[1][2].atan2(r[2][2]), r[0][1].atan2(r[0][0]))
     } else {
@@ -173,5 +183,21 @@ mod tests {
         let e1 = euler_xyz(&rot_xyz(3.1, 0.1, 0.0), None);
         let e2 = euler_xyz(&rot_xyz(3.2, 0.1, 0.0), Some(e1));
         assert!((e2[0] - 3.2).abs() < 1e-9, "{e2:?}");
+    }
+}
+
+#[cfg(test)]
+mod pole_tests {
+    use super::*;
+
+    #[test]
+    fn a_noisy_matrix_at_the_pole_keeps_the_previous_angle() {
+        let mut r = rot_xyz(0.3, std::f64::consts::FRAC_PI_2, 0.0);
+        r[1][2] += 3e-6;
+        r[0][1] -= 2e-6;
+        r[0][0] += 1e-6;
+        let [_, b, c] = euler_xyz(&r, Some([0.3, std::f64::consts::FRAC_PI_2, 0.0]));
+        assert!(c.abs() < 1e-3, "c = {c}");
+        assert!((b - std::f64::consts::FRAC_PI_2).abs() < 1e-3);
     }
 }
