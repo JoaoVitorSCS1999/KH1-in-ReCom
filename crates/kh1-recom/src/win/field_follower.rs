@@ -147,7 +147,8 @@ type MotionFn = unsafe extern "win64" fn(usize, u32, u32, u32, i32, u32, u32);
 
 pub(super) unsafe fn install(image: usize, game_dir: &Path, live: &Path, on: bool) {
     // The setting, or the marker file of the earlier test builds.
-    if !on && !game_dir.join("kh1-recom-donald-pilot").is_file() {
+    // The pilot marker counts in development builds only: a release never turns the (unfinished) party on.
+    if !on && !(cfg!(feature = "dev") && game_dir.join("kh1-recom-donald-pilot").is_file()) {
         return;
     }
     let ready = [0, 1].map(|i| match place_motion_pack(game_dir, live, &friends::FRIENDS[i]) {

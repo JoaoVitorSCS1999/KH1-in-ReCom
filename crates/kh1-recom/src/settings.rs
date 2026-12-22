@@ -447,10 +447,6 @@ auto_camera = on
 ;   at the nearest enemy within 6 m (KH1's soft target); off = only the locked target.
 auto_lock = on
 ;
-; party_members = on | off (Combat = KH1, Sora's story; unfinished): Donald and Goofy follow Sora and
-;   fight beside him once he has met them.
-party_members = off
-;
 ; target_lock = auto | manual (KH1 FM's Target Lock; Combat = KH1 on a controller): auto = R1
 ;   toggles the lock; manual = the lock lasts while R1 is held.
 target_lock = auto
@@ -575,14 +571,15 @@ hud_room_plate_top_left = on
 /// `tools/dev-install.sh`, never by `tools/build-win.sh`, the release workflow's build) reads or writes them; a released DLL
 /// ignores their lines (no warning), never writes them, and the default file doesn't list them, so every unlock, cost
 /// and item follows the game.
-pub const DEV_KEYS: [&str; 7] = ["all_unlock", "riku_free_magic", "riku_dark_mode", "kh1_all_spells", "kh1_all_abilities", "kh1_test_items", "debug_attack"];
+/// `party_members` (Donald and Goofy, unfinished) joined in the release without them: development builds only.
+pub const DEV_KEYS: [&str; 8] = ["all_unlock", "riku_free_magic", "riku_dark_mode", "kh1_all_spells", "kh1_all_abilities", "kh1_test_items", "debug_attack", "party_members"];
 
 /// `s` as a released DLL reads it: the debug keys' fields at their defaults (no change in a development build).
 pub fn release_view(s: &Settings) -> Settings {
     let mut r = s.clone();
     if !cfg!(feature = "dev") {
         let d = Settings::default();
-        (r.all_unlock, r.riku_free_magic, r.riku_dark_mode, r.kh1_all_spells, r.kh1_all_abilities, r.kh1_test_items, r.debug_attack) = (d.all_unlock, d.riku_free_magic, d.riku_dark_mode, d.kh1_all_spells, d.kh1_all_abilities, d.kh1_test_items, d.debug_attack);
+        (r.all_unlock, r.riku_free_magic, r.riku_dark_mode, r.kh1_all_spells, r.kh1_all_abilities, r.kh1_test_items, r.debug_attack, r.party_members) = (d.all_unlock, d.riku_free_magic, d.riku_dark_mode, d.kh1_all_spells, d.kh1_all_abilities, d.kh1_test_items, d.debug_attack, d.party_members);
     }
     r
 }
@@ -898,7 +895,7 @@ pub fn store(text: &str, s: &Settings) -> String {
     let t = set_key(&t, "camera", s.camera.as_str());
     let t = set_key(&t, "auto_camera", switch_str(s.auto_camera));
     let t = set_key(&t, "auto_lock", switch_str(s.auto_lock));
-    let t = set_key(&t, "party_members", switch_str(s.party_members));
+    let t = dev_key(t, "party_members", switch_str(s.party_members));
     let t = set_key(&t, "target_lock", if s.target_lock_manual { "manual" } else { "auto" });
     let t = set_key(&t, "config_menu", switch_str(s.config_menu));
     let mut t = set_key(&t, "asset_build", if s.asset_build { "auto" } else { "off" });
@@ -1188,7 +1185,7 @@ mod dev_key_tests {
         let on: String = DEV_KEYS.iter().map(|k| format!("{k} = on\n")).collect();
         let (s, w) = parse(&on);
         assert!(w.is_empty(), "{w:?}");
-        assert_eq!([s.all_unlock, s.riku_free_magic, s.riku_dark_mode, s.kh1_all_spells, s.kh1_all_abilities, s.kh1_test_items, s.debug_attack], [dev; 7]);
+        assert_eq!([s.all_unlock, s.riku_free_magic, s.riku_dark_mode, s.kh1_all_spells, s.kh1_all_abilities, s.kh1_test_items, s.debug_attack, s.party_members], [dev; 8]);
         let written = store("", &s);
         for k in DEV_KEYS {
             assert!(!DEFAULT_FILE.contains(k), "{k} in the default file");
