@@ -65,6 +65,11 @@ pub enum Dest {
 pub struct Options {
     /// The KH 1.5+2.5 folder (holds `Image/dt` and the exes).
     pub game: PathBuf,
+    /// The KH 2.8 folder (holds `Image/dt/kh3d_*.hed` and the DDD exe).
+    pub ddd_game: Option<PathBuf>,
+    /// Where the player's own copy of the DDD files is kept, so that later builds work without KH 2.8 (`None`:
+    /// no cache). Never part of the mod's repository or releases.
+    pub ddd_cache: Option<PathBuf>,
     /// Where the files go.
     pub dest: Dest,
     /// Convert and report, write nothing.
@@ -78,7 +83,7 @@ pub struct Options {
 impl Options {
     /// The defaults for a game folder and a destination (previews on, as the command line).
     pub fn new(game: PathBuf, dest: Dest) -> Self {
-        Options { game, dest, dry_run: false, previews: true, build: BuildOptions::default() }
+        Options { game, ddd_game: None, ddd_cache: None, dest, dry_run: false, previews: true, build: BuildOptions::default() }
     }
 }
 
@@ -177,6 +182,7 @@ pub fn run(opt: &Options) -> Result<Report, String> {
 
 fn run_inner(opt: &Options) -> Result<(), String> {
     let game = opt.game.clone();
+    let ddd_game = opt.ddd_game.clone().unwrap_or_else(|| game.parent().unwrap_or(&game).join("KINGDOM HEARTS HD 2.8 Final Chapter Prologue"));
     let dry = opt.dry_run;
     let opt_build = &opt.build;
     let t0 = Instant::now();
@@ -185,6 +191,18 @@ fn run_inner(opt: &Options) -> Result<(), String> {
     let arc = install::recom_archive(&game).map_err(|e| e.to_string())?;
     let ann = install::read_recom(&arc, &keys, install::SORA_ANN).map_err(|e| format!("{}: {e}", install::SORA_ANN))?;
     let mdl = install::read_recom(&arc, &keys, install::SORA_MDL).map_err(|e| format!("{}: {e}", install::SORA_MDL))?;
+    // 0.199.0: DDD Riku's PAM v2 clips and PMO v4 skeleton for his cast and Guard motions, from the DDD install or
+    // the player's own cached copy.
+    let ddd = match kh1_recom_assets::ddd::read_ddd(&ddd_game, opt.ddd_cache.as_deref(), !dry, &keys) {
+        Ok(d) => {
+            println!("DDD Riku: {} clips read (skeleton {} bones)", d.1.len(), d.0.bones.len());
+            Some(d)
+        }
+        Err(e) => {
+            println!("note: DDD Riku not read: {e}; casts and Guard keep Re:CoM / KH1 motions");
+            None
+        }
+    };
     let ses = install::read_recom(&arc, &keys, install::SORA_SES).map_err(|e| format!("{}: {e}", install::SORA_SES))?;
     // Sora's Halloween Town pack (group 11), extended with the same clips (`extend_costume_pack`).
     let halloween = match arc.find(install::HALLOWEEN_ANN) {
@@ -556,22 +574,13 @@ fn run_inner(opt: &Options) -> Result<(), String> {
         let guard_files = install::kh1(&game, keys.clone()).ok().and_then(|i| Some((i.read("xa_ex_1010.mset").ok()?, i.read("xa_ex_1010.mdls").ok()?)));
         // 0.184.7: KH1 Riku-Ansem's set for Riku's Stop motion.
         let ansem_files = install::kh1(&game, keys.clone()).ok().and_then(|i| Some((i.read("xa_ex_1580.mset").ok()?, i.read("xa_ex_1580.mdls").ok()?)));
-        // 0.189.0 (fork owner, 2026-11-24: Riku's Block and spells from BBS FM's Terra): Terra's skeleton and cast / Guard clips
-        // from BBS FM (in the 1.5+2.5 collection, the same keys). 0.193.0: the only source ("pode remover o do DDD"); without
-        // it Riku's casts and Guard keep their Re:CoM / KH1 motions.
-        let terra_files = match kh1_recom_assets::terra::read_terra(&game, &keys) {
-            Ok(t) => {
-                println!("Riku's casts and Guard: BBS Terra's motions (315..318, 354)");
-                Some(t)
-            }
-            Err(e) => {
-                println!("note: BBS Terra's motions not read ({e}): Riku's casts and Guard keep their Re:CoM / KH1 motions");
-                None
-            }
-        };
-        let sora_guard = guard_files.as_ref().map(|(m, d)| kh1_recom_assets::riku_skin::GuardSource { mset: m, mdls: d, ansem: ansem_files.as_ref().map(|(a, b)| (a.as_slice(), b.as_slice())), terra: terra_files.as_ref().map(|(k, c)| (k, c.as_slice())) });
-        if sora_guard.is_none() {
-            println!("note: KH1's xa_ex_1010.mset / .mdls not read: Riku's Guard keeps his clash recoil");
+        // 0.199.0: DDD Riku's PAM v2 clips and PMO v4 skeleton for cast and Guard motions.
+        let ddd_guard = ddd.as_ref().map(|(sk, clips)| (sk, clips.as_slice()));
+        let src_label = if ddd_guard.is_some() { "DDD" } else if guard_files.is_some() { "KH1" } else { "Re:CoM" };
+        println!("Riku's casts and Guard: {src_label} motions");
+        let sora_guard = guard_files.as_ref().map(|(m, d)| kh1_recom_assets::riku_skin::GuardSource { mset: m, mdls: d, ansem: ansem_files.as_ref().map(|(a, b)| (a.as_slice(), b.as_slice())), terra: None, ddd: ddd_guard });
+        if sora_guard.is_none() && ddd_guard.is_none() {
+            println!("note: no Guard source read: Riku's Guard keeps his clash recoil");
         }
         use kh1_recom_assets::riku_skin::{self as rsk, Made};
         let mut have: std::collections::HashMap<String, Vec<u8>> = std::collections::HashMap::new();
@@ -629,114 +638,72 @@ fn run_inner(opt: &Options) -> Result<(), String> {
         // 0.188.0: Riku's default attire with KH2 Riku's hair (KH2 FM, the 1.5+2.5 collection). Stage 363: the DDD hair of 0.186.0 is gone.
         // 0.198.36: the sources kept for the battle's Dark Riku's looks below
         let kh2_src = install::kh2(&game, keys.clone()).map_err(|e| e.to_string()).and_then(|i| kh1_recom_assets::kh2_hair::Kh2HairSource::read(&i).map_err(|e| e.to_string()));
-        match &kh2_src {
-            Ok(hair) => {
-                let heart = install::kh1(&game, keys.clone()).ok().and_then(|i| i.read_full(rsk::BLADE_MODEL).ok()).and_then(|(_, a, _)| rsk::BladeSource::from_assets(&a).ok());
-                for &(target, base, with_heart, atlas) in &rsk::KH2_HAIR_GROUPS {
-                    if with_heart && heart.is_none() {
-                        println!("note: Riku's KH2 hair with the Keyblade of Heart (group {target}) not built: no Keyblade");
-                        continue;
-                    }
-                    match rsk::build_hair(&arc, &keys, &have, base, target, if with_heart { heart.as_ref() } else { None }, hair, &atlas) {
-                        Ok(b) => {
-                            for (rel, bytes) in &b.files {
-                                write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
-                            }
-                            println!("Riku's KH2 hair: group {target} = group {base} with KH2 Riku's hair{}", if with_heart { " and the Keyblade of People's Hearts" } else { "" });
-                            done.push(Made { riku: base, skin: target, dark: false, blade: with_heart as u8, hair: 1 });
-                        }
-                        Err(e) => println!("note: Riku's KH2 hair (group {target}) not built: {e}"),
-                    }
+        let bbs_src = kh1_recom_assets::bbs_hair::BbsHairSource::read(&game, &keys).map_err(|e| e.to_string());
+        let ddd_src = kh1_recom_assets::ddd_hair::DddHairSource::read_or_cached(&ddd_game, opt.ddd_cache.as_deref(), !dry, &keys).map_err(|e| e.to_string());
+        let heart = install::kh1(&game, keys.clone()).ok().and_then(|i| i.read_full(rsk::BLADE_MODEL).ok()).and_then(|(_, a, _)| rsk::BladeSource::from_assets(&a).ok());
+        use kh1_recom_assets::ddd_hair::HairSource;
+        for (id, label, source, normal, dark) in [
+            (1, "KH2", kh2_src.as_ref().map(|h| h as &dyn HairSource), &rsk::KH2_HAIR_GROUPS, &rsk::DARK_KH2_HAIR_GROUPS),
+            (2, "BBS kid", bbs_src.as_ref().map(|h| h as &dyn HairSource), &rsk::BBS_HAIR_GROUPS, &rsk::DARK_BBS_HAIR_GROUPS),
+            (3, "DDD", ddd_src.as_ref().map(|h| h as &dyn HairSource), &rsk::DDD_HAIR_GROUPS, &rsk::DARK_DDD_HAIR_GROUPS),
+        ] {
+            let hair = match source {
+                Ok(h) => h,
+                Err(e) => {
+                    println!("note: {label} model not read: Riku's hair not built: {e}");
+                    continue;
                 }
-                // 0.198.7: the Dark Form skin (121 / 131, built above) with KH2 Riku's hair
-                for &(target, base, raw_src, with_heart, atlas) in &rsk::DARK_KH2_HAIR_GROUPS {
-                    let Some(riku) = done.iter().find(|m| m.skin == base).map(|m| m.riku) else {
-                        println!("note: Riku's KH2 hair on the Dark Form skin (group {target}) not built: no group {base}");
+            };
+            let variants = normal.iter().map(|&(target, base, blade, atlas)| (target, base, base, false, blade, atlas))
+                .chain(dark.iter().map(|&(target, base, raw, blade, atlas)| (target, base, raw, true, blade, atlas)));
+            for (target, base, raw, is_dark, with_heart, atlas) in variants {
+                let riku = if is_dark {
+                    let Some(m) = done.iter().find(|m| m.skin == base) else {
+                        println!("note: Riku's {label} hair (group {target}) not built: no group {base}");
                         continue;
                     };
-                    if with_heart && heart.is_none() {
-                        println!("note: Riku's KH2 hair on the Dark Form skin with the Keyblade of Heart (group {target}) not built: no Keyblade");
-                        continue;
-                    }
-                    match rsk::build_hair_from(&arc, &keys, &have, base, raw_src, true, target, if with_heart { heart.as_ref() } else { None }, hair, &atlas) {
-                        Ok(b) => {
-                            for (rel, bytes) in &b.files {
-                                write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
-                            }
-                            println!("Riku's KH2 hair: group {target} = the Dark Form skin (group {base}) with KH2 Riku's hair{}", if with_heart { " and the Keyblade of People's Hearts" } else { "" });
-                            done.push(Made { riku, skin: target, dark: true, blade: with_heart as u8, hair: 1 });
-                        }
-                        Err(e) => println!("note: Riku's KH2 hair on the Dark Form skin (group {target}) not built: {e}"),
-                    }
+                    m.riku
+                } else {
+                    base
+                };
+                if with_heart && heart.is_none() {
+                    println!("note: Riku's {label} hair (group {target}) not built: no Keyblade");
+                    continue;
                 }
-                // 0.197.4: Riku's event packs for the 109-bone KH2-hair skeleton (the boss end's card get and the other event motions)
-                if done.iter().any(|m| m.hair == 1) {
-                    match rsk::build_event_packs(&arc, &keys, hair) {
-                        Ok(packs) => {
-                            for (src, alt, bytes) in packs {
-                                write(&rsk::path(alt, "ANN").split('/').fold(root.clone(), |p, s| p.join(s)), &bytes)?;
-                                event_packs.push((src, alt));
-                            }
-                            println!("Riku's event packs for the KH2 hair: {event_packs:?}");
+                let blade = if with_heart { heart.as_ref() } else { None };
+                match rsk::build_hair_from(&arc, &keys, &have, base, raw, is_dark, target, blade, hair, &atlas) {
+                    Ok(b) => {
+                        for (rel, bytes) in &b.files {
+                            write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
                         }
-                        Err(e) => println!("note: Riku's event packs for the KH2 hair not built: {e}"),
+                        println!("Riku's {label} hair: group {target} from group {base}, Keyblade of Heart: {with_heart}");
+                        done.push(Made { riku, skin: target, dark: is_dark, blade: with_heart as u8, hair: id });
                     }
+                    Err(e) => println!("note: Riku's {label} hair (group {target}) not built: {e}"),
                 }
             }
-            Err(e) => println!("note: KH2 Riku's model not read: Riku's KH2 hair not built: {e}"),
         }
-        // 0.194.0: the same with BBS kid Riku's hair (BBS FM, the 1.5+2.5 collection).
-        let bbs_src = kh1_recom_assets::bbs_hair::BbsHairSource::read(&game, &keys);
-        match &bbs_src {
-            Ok(hair) => {
-                let heart = install::kh1(&game, keys.clone()).ok().and_then(|i| i.read_full(rsk::BLADE_MODEL).ok()).and_then(|(_, a, _)| rsk::BladeSource::from_assets(&a).ok());
-                for &(target, base, with_heart, atlas) in &rsk::BBS_HAIR_GROUPS {
-                    if with_heart && heart.is_none() {
-                        println!("note: Riku's BBS kid hair with the Keyblade of Heart (group {target}) not built: no Keyblade");
-                        continue;
-                    }
-                    match rsk::build_hair(&arc, &keys, &have, base, target, if with_heart { heart.as_ref() } else { None }, hair, &atlas) {
-                        Ok(b) => {
-                            for (rel, bytes) in &b.files {
-                                write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
-                            }
-                            println!("Riku's BBS kid hair: group {target} = group {base} with BBS kid Riku's hair{}", if with_heart { " and the Keyblade of People's Hearts" } else { "" });
-                            done.push(Made { riku: base, skin: target, dark: false, blade: with_heart as u8, hair: 2 });
+        if let Ok(hair) = &kh2_src {
+            // 0.197.4: Riku's event packs for the 109-bone KH2-hair skeleton (the boss end's card get and the other event motions)
+            if done.iter().any(|m| m.hair == 1) {
+                match rsk::build_event_packs(&arc, &keys, hair) {
+                    Ok(packs) => {
+                        for (src, alt, bytes) in packs {
+                            write(&rsk::path(alt, "ANN").split('/').fold(root.clone(), |p, s| p.join(s)), &bytes)?;
+                            event_packs.push((src, alt));
                         }
-                        Err(e) => println!("note: Riku's BBS kid hair (group {target}) not built: {e}"),
+                        println!("Riku's event packs for the KH2 hair: {event_packs:?}");
                     }
-                }
-                // 0.198.7: the Dark Form skin (121 / 131, built above) with BBS kid Riku's hair
-                for &(target, base, raw_src, with_heart, atlas) in &rsk::DARK_BBS_HAIR_GROUPS {
-                    let Some(riku) = done.iter().find(|m| m.skin == base).map(|m| m.riku) else {
-                        println!("note: Riku's BBS kid hair on the Dark Form skin (group {target}) not built: no group {base}");
-                        continue;
-                    };
-                    if with_heart && heart.is_none() {
-                        println!("note: Riku's BBS kid hair on the Dark Form skin with the Keyblade of Heart (group {target}) not built: no Keyblade");
-                        continue;
-                    }
-                    match rsk::build_hair_from(&arc, &keys, &have, base, raw_src, true, target, if with_heart { heart.as_ref() } else { None }, hair, &atlas) {
-                        Ok(b) => {
-                            for (rel, bytes) in &b.files {
-                                write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
-                            }
-                            println!("Riku's BBS kid hair: group {target} = the Dark Form skin (group {base}) with BBS kid Riku's hair{}", if with_heart { " and the Keyblade of People's Hearts" } else { "" });
-                            done.push(Made { riku, skin: target, dark: true, blade: with_heart as u8, hair: 2 });
-                        }
-                        Err(e) => println!("note: Riku's BBS kid hair on the Dark Form skin (group {target}) not built: {e}"),
-                    }
+                    Err(e) => println!("note: Riku's event packs for the KH2 hair not built: {e}"),
                 }
             }
-            Err(e) => println!("note: BBS kid Riku's model not read: Riku's BBS kid hair not built: {e}"),
         }
         // 0.198.30 / 0.198.32 / 0.198.36 (fork owner, 2026-11-27: "no darkmode a keyblade tbm nn troca, já coloca essas regrs para o futuro"):
         // the battle's Dark Mode (Re:CoM's Dark Riku, 201 / 211: his own model and pack, as this step wrote them above) in every look of
         // `DARK_MODE_LOOKS` (hair × Keyblade), one builder for all; the KH2 rows (139 bones) only with every copy of his 11 other packs
         // (a sleight would freeze him), the copies written once for all of them
         {
-            let heart = install::kh1(&game, keys.clone()).ok().and_then(|i| i.read_full(rsk::BLADE_MODEL).ok()).and_then(|(_, a, _)| rsk::BladeSource::from_assets(&a).ok());
-            let (kh2, bbs) = (kh2_src.as_ref().ok(), bbs_src.as_ref().ok());
+            let (kh2, bbs, ddd) = (kh2_src.as_ref().ok(), bbs_src.as_ref().ok(), ddd_src.as_ref().ok());
             let packs = match kh2.map(|h| rsk::build_dark_packs(&arc, &keys, rsk::DARK_MODE_GROUPS[0], h)) {
                 Some(Ok(p)) => Some(p),
                 Some(Err(e)) => {
@@ -753,7 +720,7 @@ fn run_inner(opt: &Options) -> Result<(), String> {
                     println!("note: the battle's Dark Riku with {what} (group {target}) not built: no KH2 pack copies");
                     continue;
                 }
-                match rsk::build_dark_mode(&arc, &keys, &have, look, kh2, bbs, heart.as_ref()) {
+                match rsk::build_dark_mode(&arc, &keys, &have, look, kh2, bbs, ddd, heart.as_ref()) {
                     Ok(b) => {
                         for (rel, bytes) in &b.files {
                             write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
@@ -827,6 +794,29 @@ fn run_inner(opt: &Options) -> Result<(), String> {
             }
         }
         Err(e) => return Err(e),
+    }
+    // DDD's effect pictures on Riku's spell effects and his copies of the magics' files (raw PKG entries); without DDD
+    // none of them, so Re:CoM's.
+    {
+        use kh1_recom_assets::ddd_fx;
+        let raw_path = |p: &str| root.join("raw").join(p.replace('/', std::path::MAIN_SEPARATOR_STR));
+        match ddd_fx::build(&arc, &keys, &ddd_game, opt.ddd_cache.as_deref(), !dry) {
+            Ok((files, n)) => {
+                println!("DDD effects: {n} pictures from DDD in {} files", files.len());
+                if !dry {
+                    for (path, entry) in &files {
+                        write(&raw_path(path), entry)?;
+                    }
+                }
+            }
+            Err(e) => {
+                println!("note: DDD effects not built: {e}; Riku's spells keep Re:CoM's pictures");
+                let ours = ddd_fx::MAGIC_GROUPS.iter().map(|&g| ddd_fx::copy_path(g)).chain([ddd_fx::EFF_PATH.to_string()]);
+                for out in ours.map(|p| raw_path(&p)).filter(|p| !dry && p.is_file()) {
+                    std::fs::remove_file(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+                }
+            }
+        }
     }
     // The MP bar: Re:CoM's FO0002.SPR with the bar's groups (a raw PKG entry, every language's
     // copy inside) and the manifest the DLL reads. Without it, an older manifest is removed so the

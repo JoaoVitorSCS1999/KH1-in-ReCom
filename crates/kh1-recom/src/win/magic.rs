@@ -2563,3 +2563,59 @@ pub fn start_line() -> String {
         if RETARGET.load(Ordering::Acquire) { "on" } else { "off" }
     )
 }
+
+/// A party member's Fire or Thunder (`super::field_follower`): Re:CoM's own shot for the spell at
+/// level 1, the member its owner, `power` its AP. Fire homes on `target` from `from`; Thunder is
+/// the bolt straight down on it from [`THUNDER_DROP`] above.
+pub(super) unsafe fn member_spell(owner: usize, spell: u8, from: [f32; 3], at: [f32; 3], yaw: f32, target: u32, power: i32) -> bool {
+    // Fire homes, Blizzard flies straight (KH1's cone of seven shards is not built here), Thunder
+    // drops on its target.
+    let fire = spell != mg::spell::THUNDER;
+    let homing = spell == mg::spell::FIRE;
+    let Some(r) = row(spell, 1) else { return false };
+    let n = mg::shot_numbers(r);
+    let mut d = Desc([0; 0x100]);
+    let dp = d.0.as_mut_ptr();
+    func::<DescInitFn>(DESC_INIT)(dp, if fire { 2 } else { 1 }, 3);
+    let w = |o: usize| dp.add(o);
+    std::ptr::write_unaligned(w(0x70) as *mut i32, power);
+    std::ptr::write_unaligned(w(0x0C) as *mut u32, 0x8000_0000);
+    std::ptr::write_unaligned(w(0x60) as *mut u64, if fire { n.flags } else { 0x47 });
+    let place = if fire { from } else { [at[0], at[1] + THUNDER_DROP, at[2]] };
+    std::ptr::write_unaligned(w(0x10) as *mut [f32; 4], [place[0], place[1], place[2], if fire { 0.5 } else { 1.0 }]);
+    let pitch = if fire { 0.0 } else { std::f32::consts::FRAC_PI_2 };
+    std::ptr::write_unaligned(w(0x20) as *mut [f32; 4], [pitch, yaw, 0.0, 0.0]);
+    std::ptr::write_unaligned(w(0x30) as *mut f32, n.speed.max(if fire { 0.0 } else { 0.5 }));
+    std::ptr::write_unaligned(w(0x34) as *mut f32, if fire { n.range } else { 255.0 });
+    std::ptr::write_unaligned(w(0x3C) as *mut i32, if fire { n.life } else { 800 });
+    if homing {
+        std::ptr::write_unaligned(w(0x44) as *mut i32, target as i32);
+        std::ptr::write_unaligned(w(0x48) as *mut f32, n.gate);
+        std::ptr::write_unaligned(w(0x4C) as *mut f32, n.turn);
+    }
+    if fire {
+        std::ptr::write_unaligned(w(0x94) as *mut i32, n.fade);
+    }
+    std::ptr::write_unaligned(w(0xA8) as *mut usize, va(base(), EFFECT_SETS) + r[2] as usize * 0x60);
+    std::ptr::write_unaligned(w(0x78) as *mut f32, if fire { n.radius } else { r[4] as f32 * 0.1 });
+    let factory = func::<FactoryFn>(FACTORY)();
+    if factory == 0 {
+        return false;
+    }
+    let bullet = func::<ManagerFn>(SHOT_MANAGER)(factory, dp, owner);
+    if bullet == 0 {
+        return false;
+    }
+    func::<MoverFn>(SHOT_MOVER)(bullet, 0.1, 0.0, 0, -1);
+    true
+}
+
+/// A party member's Cure on Sora: Re:CoM's heal and its Cure sparkle on him.
+pub(super) unsafe fn member_cure(pl: usize, amount: i32) -> i32 {
+    type HealFn = unsafe extern "win64" fn(usize, i32, i32, i32, i32);
+    if let Some(r) = row(mg::spell::CURE, 1) {
+        effect_on_bone(pl, pl, 0, set_name(r, 0), (r[2] as u32).wrapping_sub(0xE), &BODY_OFFSET, true);
+    }
+    func::<HealFn>(HEAL)(pl, amount, 0, 1, 0);
+    rd::<i32>(pl + HP)
+}

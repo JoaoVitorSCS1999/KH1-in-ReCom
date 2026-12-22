@@ -27,6 +27,25 @@ On this branch that intent leads, ahead of § 1:1 target below:
 - Systems already built 1:1 stay as they are unless the fork owner asks for a change.
 - The author's rules for `testing` (`PM2CRAZY/KH1-in-ReCom`) are unchanged: this section is the fork's.
 
+### Donald and Goofy are KH1's, as in KH1 (2026-12-12)
+
+**The party members are the exception to the section above: they are ported from KH1, not
+reimagined.** Fork owner, verbatim: "precisa ser IGUAL o KH1"; "do jeito que funcionam no KH1
+mesmo"; "5 implementação IGUAL a do KH1"; "você está errando muito sobre essas questões, eu já
+deixei bem claro que o intuito é trazer essas features do KH1 multiplas vezes"; "certo mas deixe
+isso bem claro nos MDS desse mod".
+
+Rules for any work on them:
+
+1. **Read KH1's rule first** (its code or files, recorded in the workspace's `knowledge/KH1/`), then
+   port it: behaviour, numbers, timing, motions, shapes, menus.
+2. **No invented value.** Not as a placeholder, not to have something to test. What cannot be read
+   yet is left out and listed as open, and the owner is told.
+3. Where Re:CoM's engine forces a difference, say what differs and why before building it.
+4. A part is "done" only after the owner saw it work in game.
+5. What breaks these today is listed in `docs/party-members.md` § Invented values; each is replaced
+   by KH1's rule before new features.
+
 ### Every KH1 feature follows Re:CoM's own game rules, or adapts them (2026-11-27)
 
 Fork owner, 2026-11-27, verbatim: "coloca no mod já, regras que reforçam todas as novas features e implementações

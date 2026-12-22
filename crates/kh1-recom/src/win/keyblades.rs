@@ -1640,6 +1640,11 @@ impl Page {
             Content::Abilities { rows, .. } => match rows.get(idx).map(|r| r.label) {
                 Some(ap::Label::Owner(ap::Owner::Sora)) if riku_page() => b"Riku\0".to_vec(),
                 Some(ap::Label::Owner(ap::Owner::Sora)) => ap::text::SORA.to_vec(),
+                Some(ap::Label::Owner(ap::Owner::Member(k))) => kb::c_text(["Donald", "Goofy"][k]),
+                Some(ap::Label::MemberAbility(k, i)) => match &self.content {
+                    Content::Abilities { screen, .. } => kb::c_text(crate::party_abilities::name(screen.party[k].ids[i])),
+                    _ => ip::text::NONE.to_vec(),
+                },
                 Some(ap::Label::Owner(ap::Owner::Shared)) => ap::text::SHARED.to_vec(),
                 Some(ap::Label::Owner(ap::Owner::EnemySkills)) => ap::text::ENEMY_SKILLS.to_vec(),
                 Some(ap::Label::Owner(ap::Owner::Sleights)) => ap::text::SLEIGHTS.to_vec(),
@@ -1694,6 +1699,7 @@ impl Page {
             }
             None => *live = false,
         }
+        screen.party = super::field_follower::party_page();
         *rows = screen.rows(state);
         let n = rows.len() as i32;
         let c = screen.cursor().clamp(0, (n - 1).max(0));
@@ -1787,6 +1793,8 @@ impl Page {
                 Some(ap::Row { label: ap::Label::Owner(ap::Owner::EnemySkills), .. }) => ap::text::OWNER_HELP[2],
                 Some(ap::Row { label: ap::Label::Owner(ap::Owner::Sleights), .. }) => ap::text::OWNER_HELP[3],
                 Some(ap::Row { label: ap::Label::Ability(i), .. }) => ap::text::help(*i),
+                Some(ap::Row { label: ap::Label::Owner(ap::Owner::Member(k)), .. }) => [b"Donald's abilities. Equipping one uses AP.\0".as_slice(), b"Goofy's abilities. Equipping one uses AP.\0"][*k],
+                Some(ap::Row { label: ap::Label::MemberAbility(..), .. }) => b"Equip with AP.\0",
             },
         };
         set_help(self.p(), t.as_ptr());
@@ -2146,6 +2154,14 @@ impl Page {
         let out = screen.confirm(&mut s);
         match out {
             ap::Outcome::Opened => sound(2),
+            ap::Outcome::Member => {
+                sound(2);
+                super::field_follower::save_party([screen.party[0].equipped, screen.party[1].equipped]);
+            }
+            ap::Outcome::MemberRefused => {
+                *msg = Some(ap::text::NO_AP);
+                sound(5);
+            }
             ap::Outcome::Equipped(i) | ap::Outcome::Removed(i) => {
                 if !*live || !super::abilities::set_equipped(s.equipped) {
                     sound(5);

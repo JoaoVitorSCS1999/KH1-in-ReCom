@@ -15,10 +15,12 @@ mod dark_points;
 mod deck;
 mod drops;
 mod effects;
+mod ddd_fx;
 mod enemy_skills_cmp;
 mod enemy_skills_deck;
 mod enemy_skills;
 mod fx;
+mod field_follower;
 mod field_sleights;
 mod gimmick;
 mod guard;
@@ -1077,6 +1079,8 @@ fn install_rest(r: &Rest) {
     // M8d: the shop's five-tab art (read before the shop's wrappers can run).
     shop::load_tabs(recom_bases(&dirs).iter().map(|d| d.join(crate::shop::tabs::MANIFEST)).find(|p| p.is_file()).as_deref());
     install_movement(base, s, &dirs, game_dir);
+    // The pilot verifies both field hook sites before patching.
+    unsafe { field_follower::install(base, game_dir, mod_dir, s.party_members) };
     // M12 camera: independent of Combat (owner); Re:CoM's camera untouched at Camera = Re:CoM.
     camera::install(base, s);
 }

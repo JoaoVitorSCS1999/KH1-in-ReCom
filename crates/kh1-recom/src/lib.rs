@@ -65,6 +65,11 @@
 //! `motions` (with `json`) reads the asset build step's manifest and `PL0001.ANN` header, for the
 //! KH1-only clips the movement plays (High Jump, Guard).
 
+pub mod follow;
+pub mod party_abilities;
+pub mod party_ai;
+pub mod party_growth;
+pub mod party_state;
 pub mod abilities;
 pub mod asset_build;
 pub mod attack;

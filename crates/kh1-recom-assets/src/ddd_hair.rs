@@ -31,7 +31,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use kh1_formats::egs::HdAsset;
 
 use crate::ann::{cstr, name16};
-use crate::math::Aff;
+use crate::math::{Aff, M3};
 use crate::mdl::{join_parts, split_parts, MdlPart, MeshPacket, MeshVertex, RecomSkeleton, FMT_PLAIN, FMT_TEXTURED, MAX_PACKET_QW};
 use crate::texture::{decode_dds, Image};
 use crate::{bad, Error, Result};
@@ -1863,3 +1863,367 @@ pub(crate) mod tests {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// DDD Riku's hair as a HairSource.
+// ---------------------------------------------------------------------------------------------
+
+/// DDD Riku's head and hair sections of `p_ex020.pmo` (texture id 3). Checked (files).
+const HEAD_SECTIONS: std::ops::RangeInclusive<usize> = 12..=16;
+/// The one triangle that closes the crown, stored apart from the head's sections (section, triangle). Checked (files:
+/// its three edges are the only open ones at the top of the hair; without it a hole showed in game).
+const CROWN_TRIANGLE: (usize, usize) = (22, 0);
+/// Their texture id (`p_ex020_00`). Checked (files).
+const HEAD_TEXTURE: u8 = 3;
+/// DDD bone -> Re:CoM bone for the hair's corners (`knowledge/DDD/ddd-riku-hair.md` section 5). Any other: the head.
+const DDD_TO_RIKU: &[(&str, &str)] = &[("atama", "head"), ("F_kami", "f_hair"), ("L_kamiB", "l_hair4"), ("R_kamiB", "r_hair4"), ("L_kamiA", "l_hair3"), ("R_kamiA", "r_hair3"), ("B_kamiA", "b_hair2"), ("B_kamiC", "b_hair3"), ("B_kamiB", "b_hair2"), ("kubi", "neck3")];
+
+fn u16_at(b: &[u8], o: usize) -> Result<u16> {
+    b.get(o..o + 2).map(|x| u16::from_le_bytes([x[0], x[1]])).ok_or_else(|| Error::Format("DDD PMO: truncated".into()))
+}
+fn u32_at(b: &[u8], o: usize) -> Result<u32> {
+    b.get(o..o + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])).ok_or_else(|| Error::Format("DDD PMO: truncated".into()))
+}
+fn f32_at(b: &[u8], o: usize) -> Result<f32> {
+    Ok(f32::from_bits(u32_at(b, o)?))
+}
+
+fn u8_at(b: &[u8], o: usize) -> Result<u8> {
+    b.get(o).copied().ok_or_else(|| Error::Format("PMO: short".into()))
+}
+
+/// One PMO v4 vertex (22 bytes). The layout was found on `p_ex020.pmo` itself; OpenKH's `PmoV4.cs` reads the section
+/// headers the same way but its vertex code does not describe this (it divides UV by 32768 and skips the weights).
+///
+/// `+0 s16 u, s16 v`, `+4 u8 rgba[4]`, `+8 s16 x, y, z` (÷ 32768 × the model scale: bind-pose model space, not
+/// bone-local), `+14 u8 weight[4]` (sum 128), `+18 u8 slot[4]` (3 × an index into the section's 8-entry bone table).
+/// Checked (files: `p_ex020.pmo`; `knowledge/DDD/ddd-riku-hair.md` § 1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PmoVertex {
+    /// Raw `s16` u and v as stored.
+    pub raw_uv: [i16; 2],
+    /// Colour.
+    pub rgba: [u8; 4],
+    /// Bind-pose position, model units (scale applied).
+    pub pos: [f32; 3],
+    /// The four weights (of 128).
+    pub weight: [u8; 4],
+    /// The four slots (3 × table index).
+    pub slot: [u8; 4],
+}
+
+impl PmoVertex {
+    /// `(u / 2048, 1 − v / 2048)`: texture coordinates with the origin at the top left, not wrapped (they leave 0..1:
+    /// the atlas repeats). Checked (files: the UVs overlay `p_ex020_00.dds`'s face and hair islands exactly).
+    pub fn uv(&self) -> [f64; 2] {
+        [self.raw_uv[0] as f64 / 2048.0, 1.0 - self.raw_uv[1] as f64 / 2048.0]
+    }
+}
+
+/// One PMO v4 mesh section.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PmoSection {
+    /// 0 for the first section list, 1 for the second.
+    pub list: u8,
+    /// Index into [`Pmo::textures`].
+    pub texture: u8,
+    /// The flags word; `flags >> 28` = primitive (3 triangle list, 4 one strip over the section's vertices).
+    pub flags: u32,
+    /// The section's attribute word.
+    pub attribute: u16,
+    /// The section's bone table (indices of [`parse_skeleton`]'s bones, `0xFF` unused).
+    pub bone_table: [u8; 8],
+    /// The vertices.
+    pub verts: Vec<PmoVertex>,
+}
+
+impl PmoSection {
+    /// The triangles as index triples in drawing (strip) order: a list's `3k..3k+2`, or a strip's `i, i+1, i+2`.
+    /// Degenerate ones (strip joins) are included; filter them with [`PmoSection::is_degenerate`].
+    pub fn triangles(&self) -> Vec<[usize; 3]> {
+        let n = self.verts.len();
+        match self.flags >> 28 {
+            3 => (0..n / 3).map(|k| [3 * k, 3 * k + 1, 3 * k + 2]).collect(),
+            4 => (0..n.saturating_sub(2)).map(|i| [i, i + 1, i + 2]).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// True when two of the triangle's corners sit at the same position (a strip join).
+    pub fn is_degenerate(&self, t: [usize; 3]) -> bool {
+        let p = |i: usize| self.verts[t[i]].pos.map(f32::to_bits);
+        p(0) == p(1) || p(1) == p(2) || p(0) == p(2)
+    }
+
+    /// The bone (an index of the PMO bone list) with the largest weight at vertex `v` (a tie: the lower slot).
+    /// Checked (files): the head sections' slots all name table entries that exist.
+    pub fn dominant_bone(&self, v: usize) -> Option<u8> {
+        let vx = &self.verts[v];
+        let mut best: Option<(u32, u8)> = None;
+        for k in 0..4 {
+            let b = *self.bone_table.get(vx.slot[k] as usize / 3)?;
+            if b == 0xFF || vx.weight[k] == 0 {
+                continue;
+            }
+            let w: u32 = (0..4).filter(|&j| self.bone_table.get(vx.slot[j] as usize / 3) == Some(&b)).map(|j| vx.weight[j] as u32).sum();
+            if best.is_none_or(|(bw, _)| w > bw) {
+                best = Some((w, b));
+            }
+        }
+        best.map(|(_, b)| b)
+    }
+}
+
+/// A PMO v4 model's mesh (not its skeleton: [`parse_skeleton`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pmo {
+    /// The model scale (header `+0x18`).
+    pub scale: f32,
+    /// Texture names, in the header's order.
+    pub textures: Vec<String>,
+    /// The sections: first list, then second list, in file order (the vertex stream's order).
+    pub sections: Vec<PmoSection>,
+}
+
+/// Parses a PMO v4's meshes. Header: `+0x8 u8` texture count, `+0x10 u32` model header offset, `+0x18 f32` scale;
+/// texture records of 0x20 bytes from `+0xA0` (`u32`, `char[12]`, 2 × `f32`, pad); the model header = 7 `u32` (section
+/// list 0 offset, list 1 offset, vertex total, unknown, count 0, count 1, vertex data offset); a section = 12 bytes
+/// (`u16` vertex count, `u8` texture, `u8` vertex size = 0x16, `u32` flags, `u8` group, `u8` strip count, `u16`
+/// attribute) + 8 bone-table bytes + `u32` colour + `strip count` × `u16`; the vertices follow in section order.
+/// Checked (files: `p_ex020.pmo`, 28 sections, 4603 vertices; also OpenKh@41ac7b5 `PmoV4.cs` for the headers).
+pub fn parse_pmo(b: &[u8]) -> Result<Pmo> {
+    if b.get(..4) != Some(b"PMO\0") {
+        return bad("PMO: no magic");
+    }
+    let texc = *b.get(8).ok_or_else(|| Error::Format("PMO: short".into()))? as usize;
+    let m0 = u32_at(b, 0x10)? as usize;
+    let scale = f32_at(b, 0x18)?;
+    let mut textures = Vec::new();
+    for i in 0..texc {
+        let o = 0xA0 + 0x20 * i + 4;
+        let n = b.get(o..o + 12).ok_or_else(|| Error::Format("PMO: texture record outside".into()))?;
+        textures.push(String::from_utf8_lossy(&n[..n.iter().position(|&c| c == 0).unwrap_or(12)]).into_owned());
+    }
+    let (l0, l1, c0, c1, vo) = (u32_at(b, m0)? as usize, u32_at(b, m0 + 4)? as usize, u32_at(b, m0 + 16)? as usize, u32_at(b, m0 + 20)? as usize, u32_at(b, m0 + 24)? as usize);
+    let mut sections = Vec::new();
+    let mut headers = Vec::new();
+    for (list, (mut o, c)) in [(l0, c0), (l1, c1)].into_iter().enumerate() {
+        for _ in 0..c {
+            let vc = u16_at(b, o)? as usize;
+            let (tex, vs) = (u8_at(b, o + 2)?, u8_at(b, o + 3)?);
+            let flags = u32_at(b, o + 4)?;
+            let ts = u8_at(b, o + 9)? as usize;
+            let attribute = u16_at(b, o + 10)?;
+            if vs != 0x16 {
+                return bad(format!("PMO: vertex size {vs:#x}, not 0x16"));
+            }
+            let bone_table: [u8; 8] = b.get(o + 12..o + 20).ok_or_else(|| Error::Format("PMO: section outside".into()))?.try_into().unwrap();
+            o += 12 + 8 + 4 + 2 * ts;
+            headers.push((list as u8, tex, flags, attribute, bone_table, vc));
+        }
+    }
+    let mut o = vo;
+    for (list, texture, flags, attribute, bone_table, vc) in headers {
+        let mut verts = Vec::with_capacity(vc);
+        for _ in 0..vc {
+            let s = |k: usize| -> Result<i16> { Ok(u16_at(b, o + k)? as i16) };
+            let p = |k: usize| -> Result<f32> { Ok(s(k)? as f32 / 32768.0 * scale) };
+            let at = |k: usize| -> Result<[u8; 4]> { Ok(b.get(o + k..o + k + 4).ok_or_else(|| Error::Format("PMO: vertex outside".into()))?.try_into().unwrap()) };
+            verts.push(PmoVertex { raw_uv: [s(0)?, s(2)?], rgba: at(4)?, pos: [p(8)?, p(10)?, p(12)?], weight: at(14)?, slot: at(18)? });
+            o += 22;
+        }
+        sections.push(PmoSection { list, texture, flags, attribute, bone_table, verts });
+    }
+    Ok(Pmo { scale, textures, sections })
+}
+
+/// True for a texel of DDD Riku's hair art (grey-lavender, mid-dark, not neutral grey; skin, eyes and clothes fail it).
+/// The test the note's 343 came from. Checked (files: `p_ex020_00.dds`: every island is unanimous under it).
+pub fn is_hair_texel(px: [u8; 4]) -> bool {
+    let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
+    b >= r - 5 && b as f64 > r as f64 * 0.9 && (g - r).abs() < 35 && r.max(g).max(b) < 230 && r.min(g).min(b) > 20 && !((r - g).abs() < 8 && (g - b).abs() < 8)
+}
+
+/// One DDD hair triangle: where it is and which UV island it is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DddHairTri {
+    /// The PMO section.
+    pub section: usize,
+    /// Its position in [`PmoSection::triangles`].
+    pub index: usize,
+    /// The section's vertex indices, in strip order.
+    pub verts: [usize; 3],
+    /// Dense UV island id (shared with the skin islands' numbering).
+    pub island: usize,
+}
+
+/// DDD's head triangles, split into hair and skin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DddHair {
+    /// The hair triangles, in section and strip order.
+    pub hair: Vec<DddHairTri>,
+    /// The skin (face) triangles left out.
+    pub skin: usize,
+    /// Per island: its triangle count and whether it is hair.
+    pub islands: Vec<(usize, bool)>,
+    /// True when every island's triangles all agree under [`is_hair_texel`].
+    pub unanimous: bool,
+}
+
+/// Splits DDD's head sections into hair and skin triangles by UV island and the atlas's colour at each triangle's UV
+/// centroid (the centroid of the unwrapped coordinates, then wrapped: the atlas repeats).
+pub fn classify_ddd(pmo: &Pmo, atlas: &Image) -> Result<DddHair> {
+    let mut tris = Vec::new();
+    for si in HEAD_SECTIONS {
+        let s = pmo.sections.get(si).ok_or_else(|| Error::Format(format!("PMO: no section {si}")))?;
+        if s.texture != HEAD_TEXTURE {
+            return bad(format!("PMO: section {si} is texture {}, not {HEAD_TEXTURE}", s.texture));
+        }
+        for (k, t) in s.triangles().into_iter().enumerate() {
+            if !s.is_degenerate(t) {
+                tris.push((si, k, t));
+            }
+        }
+    }
+    let corners: Vec<[(i16, i16); 3]> = tris.iter().map(|&(si, _, t)| t.map(|i| {
+        let r = pmo.sections[si].verts[i].raw_uv;
+        (r[0], r[1])
+    })).collect();
+    let (isl, n) = islands(&corners);
+    let (w, h) = (atlas.w as f64, atlas.h as f64);
+    let mut votes = vec![(0usize, 0usize); n];
+    let mut is_hair = Vec::with_capacity(tris.len());
+    for (&(si, _, t), &i) in tris.iter().zip(&isl) {
+        let uv = t.map(|v| pmo.sections[si].verts[v].uv());
+        let (cu, cv) = ((uv[0][0] + uv[1][0] + uv[2][0]) / 3.0, (uv[0][1] + uv[1][1] + uv[2][1]) / 3.0);
+        let (x, y) = (((cu.rem_euclid(1.0)) * w) as usize, ((cv.rem_euclid(1.0)) * h) as usize);
+        let hair = is_hair_texel(atlas.px[y.min(atlas.h - 1) * atlas.w + x.min(atlas.w - 1)]);
+        votes[i].0 += 1;
+        votes[i].1 += hair as usize;
+        is_hair.push(hair);
+    }
+    let islands_out: Vec<(usize, bool)> = votes.iter().map(|&(n, h)| (n, 2 * h > n)).collect();
+    let unanimous = votes.iter().all(|&(n, h)| h == 0 || h == n);
+    let mut hair = Vec::new();
+    let mut skin = 0;
+    for (&(si, k, t), &i) in tris.iter().zip(&isl) {
+        if islands_out[i].1 {
+            hair.push(DddHairTri { section: si, index: k, verts: t, island: i });
+        } else {
+            skin += 1;
+        }
+    }
+    let (si, index) = CROWN_TRIANGLE;
+    let crown = pmo.sections.get(si).filter(|x| x.texture == HEAD_TEXTURE).and_then(|x| x.triangles().get(index).copied());
+    let Some(verts) = crown else { return bad("DDD hair: no crown triangle") };
+    let mut islands_out = islands_out;
+    hair.push(DddHairTri { section: si, index, verts, island: islands_out.len() });
+    islands_out.push((1, true));
+    Ok(DddHair { hair, skin, islands: islands_out, unanimous })
+}
+
+/// What the swap needs from DDD: the PMO and the head atlas as a DDS.
+pub struct DddHairSource {
+    /// `p_ex020.pmo`.
+    pub pmo: Vec<u8>,
+    /// `p_ex020_00.dds`.
+    pub atlas_dds: Vec<u8>,
+}
+
+impl DddHairSource {
+    /// From the PMO and atlas DDS bytes.
+    pub fn new(pmo: Vec<u8>, atlas_dds: Vec<u8>) -> Self {
+        Self { pmo, atlas_dds }
+    }
+
+    /// From the player's DDD archives, or else from `cache` (their own copy, kept by an earlier build). What was
+    /// read from the game is written to `cache` when `store` is set.
+    pub fn read_or_cached(game: &std::path::Path, cache: Option<&std::path::Path>, store: bool, keys: &kh1_formats::egs::KeyTable) -> Result<DddHairSource> {
+        const PMO: &str = "p_ex020.pmo";
+        const ATLAS: &str = "p_ex020_00.dds";
+        match Self::read(game, keys) {
+            Ok(h) => {
+                if let (Some(c), true) = (cache, store) {
+                    crate::ddd::keep(c, PMO, &h.pmo)?;
+                    crate::ddd::keep(c, ATLAS, &h.atlas_dds)?;
+                }
+                Ok(h)
+            }
+            Err(e) => match cache {
+                Some(c) if c.join(PMO).is_file() && c.join(ATLAS).is_file() => Ok(Self::new(std::fs::read(c.join(PMO))?, std::fs::read(c.join(ATLAS))?)),
+                _ => Err(e),
+            },
+        }
+    }
+
+    /// From the player's DDD archives.
+    pub fn read(game: &std::path::Path, keys: &kh1_formats::egs::KeyTable) -> Result<DddHairSource> {
+        const PMO_PATH: &str = "chara/pc/p_ex02/mig/0/bin/p_ex020.pmo";
+        const ATLAS_ASSET: &str = "p_ex020_00.dds";
+        let hed = game.join("Image").join("dt").join("kh3d_first.hed");
+        if !hed.is_file() {
+            return bad(format!("DDD: {} not found", hed.display()));
+        }
+        let arc = kh1_formats::egs::Archive::open(&hed)?;
+        let e = arc.find(PMO_PATH).ok_or_else(|| Error::Format(format!("DDD: {PMO_PATH} not in kh3d_first")))?;
+        let raw = arc.read_raw_entry(e)?;
+        let (pmo, assets) = kh1_formats::egs::decode_entry_full(keys, &raw)?;
+        let dds = assets.into_iter().find(|a| a.name == ATLAS_ASSET).ok_or_else(|| Error::Format(format!("DDD: {PMO_PATH} has no {ATLAS_ASSET}")))?.data;
+        Ok(DddHairSource { pmo, atlas_dds: dds })
+    }
+}
+
+impl HairSource for DddHairSource {
+    fn hair(&self, names: &[String], _world: &[Aff]) -> Result<SrcHair> {
+        let pmo = parse_pmo(&self.pmo)?;
+        let skel = crate::pam::parse_skeleton(&self.pmo)?;
+        let atlas = decode_dds(&self.atlas_dds)?;
+        let split = classify_ddd(&pmo, &atlas)?;
+        // DDD's vertices are in model space, which the two skeletons share: `with_hair` puts them in the bone's space.
+        let bone_of = |b: u8| -> Result<String> {
+            let dn = skel.bones.get(b as usize).map(|x| x.name.as_str()).ok_or_else(|| Error::Format(format!("DDD hair: bone {b} out of range")))?;
+            let rn = DDD_TO_RIKU.iter().find(|(d, _)| *d == dn).map_or(HEAD_BONE, |(_, r)| r);
+            if !names.iter().any(|n| n == rn) {
+                return bad(format!("DDD hair: Re:CoM has no bone {rn}"));
+            }
+            Ok(rn.to_string())
+        };
+        let mut islands: Vec<usize> = Vec::new();
+        let mut tris = Vec::with_capacity(split.hair.len());
+        let mut prev: Option<&DddHairTri> = None;
+        for t in &split.hair {
+            let sec = &pmo.sections[t.section];
+            let mk = |vi: usize| -> Result<SrcVert> {
+                let v = &sec.verts[vi];
+                let b = sec.dominant_bone(vi).ok_or_else(|| Error::Format("DDD hair: a vertex without a bone".into()))?;
+                Ok(SrcVert { pos: v.pos.map(|x| x as f64), uv: v.uv(), bone: bone_of(b)? })
+            };
+            let island = islands.iter().position(|&i| i == t.island).unwrap_or_else(|| {
+                islands.push(t.island);
+                islands.len() - 1
+            });
+            let cont = sec.flags >> 28 == 4 && prev.is_some_and(|p| p.section == t.section && p.index + 1 == t.index && p.verts[1] == t.verts[0] && p.verts[2] == t.verts[1]);
+            tris.push(SrcTri { v: [mk(t.verts[0])?, mk(t.verts[1])?, mk(t.verts[2])?], island, cont, lining: false });
+            prev = Some(t);
+        }
+        Ok(SrcHair { tris, islands: islands.len(), skin: split.skin, atlas, one_sided: false })
+    }
+
+    fn prepare_mdl(&self, mdl: &[u8]) -> Result<Vec<u8>> {
+        // DDD hair doesn't need to modify Re:CoM's skeleton (no extra bones)
+        Ok(mdl.to_vec())
+    }
+
+    fn packed_atlas(&self) -> bool {
+        false // Use own texture at source size (like KH2)
+    }
+}
+
+/// HairTarget for DDD hair on Riku's default attire (PL0101).
+pub const RIKU_0101_DDD: HairTarget = HairTarget { texture: "n_zz110_01", new_texture: "rk_hair_ddd", also: None, neck_skirt: false };
+/// HairTarget for DDD hair on Riku's Halloween Town attire (PL0111).
+pub const RIKU_0111_DDD: HairTarget = HairTarget { texture: "n_zz110_11", new_texture: "rk_hair_ddd", also: None, neck_skirt: false };
+/// HairTarget for DDD hair on Dark Riku's model (PL0201).
+pub const RIKU_0201_DDD: HairTarget = HairTarget { texture: "n_zz120_01", new_texture: "rk_hair_ddd", also: Some("n_zz120_02"), neck_skirt: false };
+/// HairTarget for DDD hair on Dark Riku's Halloween Town model (PL0211).
+pub const RIKU_0211_DDD: HairTarget = HairTarget { texture: "n_zz120_11", new_texture: "rk_hair_ddd", also: Some("n_zz120_12"), neck_skirt: false };

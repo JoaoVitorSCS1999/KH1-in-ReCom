@@ -7,9 +7,217 @@ Read first, every session:
 3. `docs/tester-requests.md` (its rules win if they differ)
 4. The top ~15 stages below.
 
+**Donald and Goofy (party members) must work exactly as in KH1.** Read KH1's rule first and port it;
+never invent a value, not even as a placeholder (`docs/design-philosophy-instructions.md` § Donald
+and Goofy are KH1's; map and open list: `docs/party-members.md`).
+
 Work only on branch `testing`. Stages are newest first.
 
 ---
+
+## Release 0.198.64 without the party members (2026-12-22)
+
+Fork owner, 2026-12-22, verbatim: "pega então uma versão anterior aos party members"; "ss" to splitting them out of the release.
+
+- **Change** (`settings`): `party_members` joins `DEV_KEYS`: a released DLL ignores the key, never writes it, and the default ini no longer lists it; `release_view` resets it. `win::field_follower::install`: the `kh1-recom-donald-pilot` marker counts only with the cargo feature `dev`. So no released DLL turns Donald and Goofy on; their code stays in the tree for development.
+- **Checked**: `cargo test --workspace` (`debug_keys_live_only_in_development_builds` now covers 8 keys).
+
+## Stage 464 (fork branch Re-Re-Reverse/Rebirth): DDD Riku's Guard, casts and hair from the player's install, version 0.198.64 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game: "BOA mas precisa ajustar a animacao pro corpo do Recom ele fica com os pe flutuando"; later "as animacoes ficaram mt boas".
+
+- **Manifest**: `riku_skin::parse` clamped the hair to 2, so the DDD groups (3) refused the whole manifest and Riku's Guard played Re:CoM's clash recoil.
+- **Assets**: DDD files are read from the player's KH 2.8 install, kept in `<mod>/ddd-cache` (git-ignored); none ship with the mod.
+- **Motions**: DDD clips carry the body's travel and keep the feet on the floor (`ddd_on_floor`); an air wind-up ends in its release's pose; Thunder's vortex follows the built clip's grip.
+- **Hair**: DDD's split of hair and skin restored from 0.186.1, with the crown triangle (PMO section 22).
+- **Effects**: DDD pictures on Riku's `EF1500` (not confirmed visible in game). The magics' copies are built but the DLL switch is off (`win::ddd_fx::ENABLED`): naming them crashed the game.
+- **Open**: two cast tests fail (230 blade 7 cm ahead of the chest; `121 p002_228` finger snap).
+- The party members' work in progress is in the same commit (the crates don't build apart).
+
+## Stage 463 (fork branch Re-Re-Reverse/Rebirth): Riku motion fallback and shared hair builds, version 0.198.64 (2026-12-12)
+
+- **Ask** (fork owner): "vamos deixar de usar as animações do terra para quando houver animação faltante e usar as do Riku do 2.8 além disso pode portar o cabelo dele tbm para a customização"
+- **Change** (no new addresses): the asset step and its StepSources fixture omit Terra. Existing Re:CoM and KH1 fallback motions cover spells and Guard. KH2 and BBS hair share one normal and Dark Form build loop, with the existing blade variants. Battle Dark Mode keeps its own look table. Unknown hair IDs stay locked even with every reward bit set.
+- **Pending**: no DDD motion or hair import yet. No DDD combinations are selectable. A separate unlock condition still needs the owner's choice. Check Guard, spell effects and returns to idle in game, plus hair with both blades, Dark Form and battle Dark Mode.
+
+## Stage 462 (fork branch Re-Re-Reverse/Rebirth): the members' blows are KH1's weapon volumes, version 0.198.63 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "sim a mecanico de follower é exceção"; "continue".
+- **Change**: KH1's hit line on the member's own weapon bones (`wep0` → `weapon` / `shield`, t to 2.99 / 3.0), radius of the weapon rows (30 / 35 cm), the sphere chain and sweep as Sora's (`attack::blade_shapes`); Goofy's specials a sphere of 65 / 75 / 65 cm on `wep0`; the spheres are Re:CoM bullets sharing the swing's hit serial; power = Strength + the weapon's Strength + the row's. The invented front arc and the Tornado's re-hit are gone.
+- **Open**: the Tornado's re-hit; enemy Defense; whether KH1's motions move Goofy's chain.
+
+## Stage 461 (fork branch Re-Re-Reverse/Rebirth): the members' blows connect; no weapons outside battle, version 0.198.62 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "ainda tem coisa errada deram varios hits e nn acertaram nenhum kkkk, fora das lutas eles não precisam carregar as armas nas mãos".
+- **Seen** (0.198.61 log): 12 blows in all (1 Donald); some lowered no HP (the bullet at the weapon, off the body).
+- **Change**: a blow also meets an enemy in front within 200 units; the bullet on the enemy's body; a miss is logged with its distances. Weaponless copies of idle .. land play outside battle.
+
+## Stage 460 (fork branch Re-Re-Reverse/Rebirth): Blizzard, Sora's lock as the party's target, knock-back push, the party_members setting, version 0.198.61 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "continua e para de pedir paara eu digitar continua, segue até o fim".
+- **Change**: Donald's Blizzard (request `0x37`); members take the enemy Sora has locked; a knocked-back member moves away from the attacker; `party_members = on | off` in the ini (default off; the old marker file still turns it on).
+- **Assumption**: one straight Blizzard shard; the push 6 units a frame for 20 frames.
+
+## Stage 459 (fork branch Re-Re-Reverse/Rebirth): Goofy's specials, the members' abilities, HP and MP in the save, version 0.198.60 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "continua e para de pedir paara eu digitar continua, segue até o fim".
+- **Change**: Charge / Rocket / Tornado (requests 202 / 203 / 207, +4 / +8 / −10, 1 MP, equipped only); MP Haste, MP Rage, Berserk, Second Chance, Second Wind, Leaf Bracer, Evolution, MP Gift; HP and MP kept in our save block.
+- **Assumption**: the specials' live frames; MP Haste x 2.5 on the charge; Evolution and Cure give a third of Sora's max HP; MP Gift one point; Tornado re-hits every 8 frames.
+- **Open**: Jackpot, Lucky Strike, Treasure Magnet on members; Goofy's cast pose for his support.
+
+## Stage 458 (fork branch Re-Re-Reverse/Rebirth): Donald's Fire, Thunder and Cure, and the members' MP, version 0.198.59 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "ent precisa ter implementa tudo e no final eu testo!"; "ss".
+- **Change**: KH1's cast requests `0x36` / `0x3D`, `0x38`, `0x39`; Fire homing and Thunder's bolt are Re:CoM's level-1 spell shots with Donald as owner; Cure heals Sora at 33 % HP or less; one MP point each, KH1's willingness roll, MP from their own blows.
+- **Assumption**: Donald knows the three from the start; cast 60 frames, release at 30; power twice his Strength; Cure a third of Sora's max HP.
+- **Open**: Blizzard, Gravity, Stop, Aero; MP kept in the save.
+
+## Stage 457 (fork branch Re-Re-Reverse/Rebirth): the members' blows come from the weapon, version 0.198.58 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "algo sobre o acerto de dano deles está muito errado, eles tbm não estão usando ataques especiais".
+- **Cause**: the damage was put on the enemy at the hit frame whenever it was inside the swing's choosing range (up to 3.9 m), weapon or not.
+- **Change**: live in KH1's `[on, off)`, once a swing, and only when the staff's or shield's bone is within 1 m across and the enemy's height of it; the bullet there. The log gives the enemy's HP before and after.
+- **Assumption**: the reach numbers (the weapon's shape and the enemy's size are not read).
+- **Specials**: none at level 4 / 5 in KH1 either for Goofy (Rocket at 9, Charge 15, Tornado 21); Donald's spells are not built.
+
+## Stage 456 (fork branch Re-Re-Reverse/Rebirth): Donald's and Goofy's swings as KH1's, version 0.198.57 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "as animações de combate estão um lixo, precisa replicar do KH1".
+- **Change** (workspace `knowledge/KH1/kh1-party-battle.md` § 5.1): Donald's 200 / 204 and Goofy's 200 / 201 / 204 / 205 with their lengths and first live frames, picked evenly; no blend into a swing; the leap rises `min(|dy| - 30 or 50, 190)` on KH1's curve, falls, and the landing replaces the clip.
+- **Assumption**: one blow a swing; the enemy's radius 40.
+- **Open**: the game not yet seen.
+
+## Stage 455 (fork branch Re-Re-Reverse/Rebirth): leap attacks leave the ground; no walking in place, version 0.198.56 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "as animações de combate estão um lixo, precisa replicar do KH1, tem um bugzinho que quando passa pelo portal, os bonecos ficam na animação de andando msm parado, mas ela para dps de uns segundos, doland e pateta nn pulam pra bater".
+- **Change**: walk / run only while the member really moves; a leap attack rises by the height gap (at most 190) to the hit frame; enemies are aimed at their target point (vtable `+0x50`).
+- **Assumption**: the leap's curve and the 100-unit band that still counts as level.
+- **Open**: KH1's real attack motions, lengths and hit frames (research running).
+
+## Stage 454 (fork branch Re-Re-Reverse/Rebirth): the members stop jumping over and over, version 0.198.55 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "nn vio melhoria".
+- **Seen** (0.198.54 log): `party: Jump` / `Fall` all the time, in battle too: the obstacle jump fired on any 8 blocked frames (an enemy, the other member).
+- **Change**: it needs 20 blocked frames and Sora more than 60 units above (KH1 jumps only a wall).
+
+## Stage 453 (fork branch Re-Re-Reverse/Rebirth): Donald and Goofy in the camp's Abilities page; their blows at KH1's Strength, version 0.198.54 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "está melhor principalmente as animações prossiga com o resto, mas ajuste o combate e adiciona em Abilities no menu quando desbloquear as skills deles igual KH1".
+- **Seen** (0.198.53 log): both in battle and hitting; Donald for 50, Goofy 15, Sora's swing 10 (the friend-card powers).
+- **Change**: a blow's power is the member's KH1 Strength (`party_growth`). The Abilities page lists Donald and Goofy after Sora once they joined, with what they learned by level, AP costs and equipping (`party_abilities`, our save block after Riku's).
+- **Open**: no member ability has an effect yet; what else the owner sees wrong in combat.
+
+## Stage 452 (fork branch Re-Re-Reverse/Rebirth): Donald's and Goofy's clips: weapon grips, Goofy's muzzle, swing and knock-back travel, version 0.198.53 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "as animações deles tbm estão um lixo".
+- **Seen** (model-reviewer renders, workspace `local/assets/recom/friend-review/`): the grip came from an airborne attack (slot 8); weapon bones turned at random (Euler pole with noisy matrices, also Goofy's muzzle); swing and knock-back moved 1..3 m off the actor and snapped back.
+- **Change**: grip and weapon child bones from the idle (slot 1); `math::euler_xyz` treats `cos b <= 1e-4` as the pole (shared by every clip conversion); KH1's root-motion flag and travel written to `Root`.
+- **Open**: staff below the floor in down, rise and leap swing; Donald's hat tail; in-game check of the root travel.
+
+## Stage 451 (fork branch Re-Re-Reverse/Rebirth): why the members are not created in battle; their floor again, version 0.198.52 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "seguem não aparecendo nas lutas".
+- **Seen** (0.198.51 log): in battle room 1005 both were tried and not created; `floor inf` in the field still.
+- **Change**: each failed step is logged; the group is queued again in each battle; retries never stop; no player manager falls back to task 1; with no floor within 3 m, Sora's last standing height is the floor.
+- **Open**: the failing step, from the next log.
+
+## Stage 450 (fork branch Re-Re-Reverse/Rebirth): the members in battle rooms; their floor, version 0.198.51 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "nn carregaram nas fights e o sora ta com tudo desbloqueado de magia".
+- **Seen** (0.198.50 log): no member was tried in a battle; `party: Fall, floor inf` in every field room.
+- **Change**: a room from 1000 up counts as a battle as well as the flag `0x14087B858`; the floor ray is cast with Sora's collision object; the log says room, battle flag and Sora on each change.
+- **Assumption**: the flag read 0 (or the room was dropped) in battle; the new line shows which.
+- The magic was `kh1_all_spells = on` in the game's ini (a dev key; dev builds only).
+
+## Stage 449 (fork branch Re-Re-Reverse/Rebirth): the party members' KH1 gauges, version 0.198.50 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "siga até terminar, sem interupções".
+- **Change**: a member that is out shows H6's KH1 gauge (`kh1_hud::member_gauge`), as a friend card's does (needs `hud_kh1_party`).
+- **Open**: H6's gauges have no HP or MP rings, so the members' numbers are not on screen.
+
+## Stage 448 (fork branch Re-Re-Reverse/Rebirth): Donald's and Goofy's KH1 hit, knock-out and get-up motions, version 0.198.49 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "continuar".
+- **Change**: KH1 requests `0x48`, `0x4C`, `0x4E`, `0x50`, `0x43`, `0x44` baked for both; under 20 % of max HP a flinch, else a knock-back; no hit during a reaction nor for 30 frames after it (workspace `knowledge/KH1/kh1-party-battle.md` § 10).
+- **Assumption**: ground clips `48` / `4C` (the front / back pair is not chosen); a member more than 15 units up takes the air clips.
+- **Open**: the knock-back's push; which side's clip; HP in the save.
+
+## Stage 447 (fork branch Re-Re-Reverse/Rebirth): Donald and Goofy take hits and are knocked out, version 0.198.48 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "continua".
+- **Change**: each member gets a `CCollBody` on the player side (`0x14016F820` / `0x14016FDD0`, workspace `knowledge/ReCoM/recom-party-followers.md` § 6), so Re:CoM's enemy melee and shots test it; the pending hit is taken as damage to KH1's HP (`party_growth`), knock-out and revival by `party_state` (KH1's counts). `guard.rs` no longer takes a hit on a member for a hit on Sora.
+- **Review fixes** (never installed): a hit counts for the player only when his own hit ring moved (`attack.rs` `player_pair`), so a hit on a member no longer drives his Guard or a KH1 enemy's hit callback; bodies only in battle; a member downed in the air falls.
+- **Assumption**: Re:CoM's attack power as KH1 HP damage (KH1 applies Defense; not yet); the body's size; down shows the landing pose.
+- **Open**: KH1's flinch, knock-out and get-up motions; HP kept in the save; Second Wind; gauges.
+
+## Stage 446 (fork branch Re-Re-Reverse/Rebirth): Donald's and Goofy's KH1 growth, version 0.198.47 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "3 eles aprendem tbm novas skills igual do sora no mesmo ritmo do KH1 5 implementação IGUAL a do KH1"; "então continua".
+- **Change**: `kh1_recom::party_growth` reads their start values and both per-level lists from the player's `btltbl.bin` (workspace `knowledge/KH1/kh1-party-growth.md`): HP, MP, AP, Strength, Defense, item and accessory slots, abilities learned. Their level is Sora's; the log reports it. Nothing uses the numbers yet.
+- **Assumption**: the level follows Sora's Re:CoM level (KH1 gives all three the same EXP on close curves).
+- **Checked**: totals at levels 1, 10, 50 and 100 computed from the installed file equal the note's.
+- **Open**: HP / MP use and knock-out, abilities' effects and the menus that equip them.
+
+## Stage 445 (fork branch Re-Re-Reverse/Rebirth): Donald's and Goofy's KH1 regular attacks in battle, version 0.198.46 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "eu quero a implementação completa, não vou testar até vc terminar tudo!".
+- **Change**: `kh1_recom::party_ai` (KH1's target pick and drop, the swing and leap-swing reaches, the hop or hold after an attack; workspace `knowledge/KH1/kh1-party-battle.md`); KH1 requests 200 and 204 baked; the blow is a 4-frame unseen Re:CoM bullet on the player's side with Re:CoM's friend-card attack power. Enemies from `CBattleEnemyManager` (task 0x19).
+- **Assumption**: hit frame 18, swing 45 frames, hop 8 frames, enemy radius 40, attack ids 1 / 5, the bullet's radius 0.6 m.
+- **Review fixes** (never installed): the update hook takes nine bytes (six cut an instruction: certain crash); stopped entities are not driven; actors are checked by handle; a swing hits only its own target; unreachable enemies are skipped.
+- **Open**: magic, items, Goofy's specials and shield moves (abilities), Sora's lock-on as party target, leap height, HP / MP / knock-out (enemies do not target members).
+
+## Stage 444 (fork branch Re-Re-Reverse/Rebirth): Donald and Goofy in battles, apart from each other, on the ground, version 0.198.45 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "[Image #3] ? [Image #4] eles ainda não aparecem nas lutas tbm"; "precisa ser IGUAL o KH1".
+- **Seen** (0.198.44): both members on the same spot in a jump / fall pose; none in battle.
+- **Change**: the members are driven from `CEntity`'s update `0x1401A59A0` (vtable `+0x08`, Sora's too), so field and battle; removed before the battle teardown `0x1401AE0A0`; each starts on its formation point and pushes away from the other; 15 units of floor tolerance; a failed creation is retried.
+- **Assumption**: the separation push and the floor tolerance; creating the actor under the player manager in battle. The fall pose's cause is the 2-unit tolerance (not measured: `party: Jump/Fall` log lines now give floor and distance).
+- **Open**: KH1's battle AI (targeting, attacks, magic, items, knock-out: workspace `knowledge/KH1/kh1-party-battle.md`). In battle they only follow.
+
+## Stage 443 (fork branch Re-Re-Reverse/Rebirth): Donald and Goofy follow Sora by KH1's rules in the field, version 0.198.44 (2026-12-12)
+
+- **Ask** (fork owner, verbatim): "o teste foi bem incompleto, [Image #1], pulo sem animação pro donald [Image #2], nas fights ele não aparece também, minha conclusão é que está incompleto apesar desses pontos que passei eu não quero ficar corrigindo  e testando um por um direto, quero já uma versão mais completa com ele e o pateta bem implementados, do jeito que funcionam no KH1 mesmo".
+- **Causes**: the staff grip came from frame 0 of native `PL0401.ANN` slot 11, where the staff is 0.65 m from the hand (0.04 m in the ready pose, slot 8); the pilot copied Sora's height over the actor's own `CMovement`, so Donald floated during Sora's jumps.
+- **Change**: `kh1_recom_assets::friends` bakes idle, walk, run, jump, apex, fall and land (KH1 requests 0, 1, 2, 4..7) for Donald and Goofy into slots 13..19, weapon held at `WeaponR` from slot 8. `kh1_recom::follow` is KH1's follow AI (workspace `knowledge/KH1/kh1-party-field.md`: formation points, distance gates, 5-frame speed average, turn rate, jump, fall, warp). `win::field_follower` spawns both, writes velocity and yaw to their `CMovement` and finds the floor with Re:CoM's collision.
+- **Assumption**: Goofy's friends-met bit is 2; the obstacle jump triggers after 8 blocked frames (KH1 probes the wall); the warp goes ten trail points back (KH1 picks an off-screen one); the apex clip covers the last 6 rise frames.
+- **Review fixes** (same version, never built into the game before): attack bodies stay off; members stand during field events; warp at 80 stuck frames while Sora moves; a formation point with no floor is not chased.
+- **Checked**: offline tests; both packs built from the installed files (weapon 0.038..0.039 m from the hand). Not seen in game or rendered.
+- **Open**: battles; a setting instead of the `kh1-recom-donald-pilot` marker; KH1's glide catch-up, ladders and swimming.
+
+## Stage 442 (fork branch Re-Re-Reverse/Rebirth): Preserve Donald's hat ribbon rig, version 0.198.43 (2026-11-29)
+
+- **Ask** (fork owner, verbatim): "ainda não está funcionando como deveria e o donald ta se deformando nas animações, e não está aparecendo nas lutas!"
+- **Checked** (runtime log and 0.198.42 bake): the game loaded and spawned the field actor with the new ANN. Donald's second ribbon segment diverged by up to 0.718 m from the Re:CoM rest length. The original Re:CoM slots preserve both ribbon segment lengths. The 0.198.42 actor hooks are only for the field scene.
+- **Change**: keep the Re:CoM ribbon joints' local transforms on the animated hat. All other mappings and the three source motion cycles stay in use.
+- **Open**: inspect the new playback in game and identify any remaining deformation by region. Exact KH1 FM combat behavior and matching Re:CoM battle ownership require their own implementation.
+
+## Stage 441 (fork branch Re-Re-Reverse/Rebirth): Donald uses KH1 field motion, version 0.198.42 (2026-11-29)
+
+- **Ask** (fork owner, verbatim): "pose de espera?? [Image #1] tem que ser as mesmas animações que ele faz no KH1"; "novamente, vc está perdendo muito tempo me dando entregas parciais... o claude estava bem melhor!"
+- **Checked** (Steam archives, skeleton sampling): KH1 Donald `xa_ex_0040.mset` requests 0, 1 and 2 map to the 144-frame stationary cycle, 48-frame slower gait and 36-frame faster gait. The bake into Re:CoM `PL0401.ANN` keeps the original 13 slots and appends 13–15. Offline decode reproduced the foot and toe joint paths to within 0.018 mm.
+- **Change**: the opt-in pilot builds the extended ANN from both local installations and places it in Panacea's live folder. The native primary pack must have the new slots before the actor is used (controller `+0xD8`, pack `+0x20`, count `+0x68`, as read by `0x14024D320`). Choose idle, walk or run from the pilot's follow state. The existing room lifecycle still handles transitions.
+- **Assumption**: a measured upper-body bone map and Re:CoM's original grip-relative staff attachment are used on the Re:CoM rig. Textured appearance and scene playback remain open. Movement thresholds and speeds are pilot parameters.
+
+## Stage 440 (fork branch Re-Re-Reverse/Rebirth): Donald switches motion and follows through doors, version 0.198.41 (2026-11-29)
+
+- **Ask** (fork owner, verbatim): "o donald de fato está seguindo agora, mas ainda está bem mal implementado ele ta numa animação constante correndo"; "além disso se eu troco de sala ele some".
+- **Checked** (0.198.40 screenshot and log): Donald spawned in world 1 room 6, used slot 11 while Sora stood still, and was removed on exit. The pilot only recreated him on return to room 6. Re:CoM uses looping Donald slot 8 at the start of `CFriendDonald::beginStateAction2` (`0x1401DD910`) before the action. Slot 11 is the run seen in game.
+- **Change**: spawn Donald in each eligible field room after the friends-met flag is set. The field teardown removes him and resets the room-specific resource request and spawn attempt. Spawn in ready motion and switch between slots 8 and 11 when horizontal movement starts or stops, with separate start and stop distances.
+- **Open**: visual validation of the ready pose and the transition in game, obstacle routing, ground height and KH1's original movement parameters.
+
+## Stage 439 (fork branch Re-Re-Reverse/Rebirth): Donald pilot reads the active field room, version 0.198.40 (2026-11-29)
+
+- **Ask** (fork owner, verbatim): "não está funcionando".
+- **Checked** (runtime, 0.198.39): the pilot hooks installed and the game was in main state 5 with a field Sora. Save room was 201, transition destination was 0, and the friends-met bits were 3. The pilot read the destination with `0x140233700` and rejected rooms outside 1 through 98.
+- **Change**: read the active room from `0x1402339B0` and accept field IDs below 1000. The compile-time check covers room 201 and the battle and event boundaries.
+- **Open**: spawn, follow and teardown still need a runtime check in the rebuilt DLL.
+
+## Stage 438 (fork branch Re-Re-Reverse/Rebirth): Donald field follower pilot, version 0.198.39 (2026-11-29)
+
+- **Ask** (fork owner, verbatim): "gostaria de implementar os sistema de follower do kingdom hearts 1"; "beleza mas agora o auto mode ta ativo, trabalhe até ter uma primeira  versão".
+- **Checked** (Steam decomp, disassembly and files): field run `0x1401AAFB0` and teardown `0x1401AF420`, each with prologue `40 53 48 83 EC 20`. Native entity setup uses `0x1401A22B0` and loader `0x1401A4E70`. Donald's PLAYER group is 401 and `PL0401.ANN` has a populated slot 11. The native friend slot participates in sleight state at `0x140210D10` and `0x1402007E0`. See workspace `knowledge/ReCoM/recom-battle-entry.md`.
+- **Change**: opt-in marker `kh1-recom-donald-pilot` next to the game executable. The first eligible normal room in Sora's campaign after meeting Donald is selected for that session. The room's native task tree carries a CEntity with Donald's original resources. The pilot deletes it before field teardown and can respawn it on returning to the selected room. No writes to the player-manager friend slots. Leader eligibility depends on the field room and story flag, independently of combat and movement settings.
+- **Assumption**: the fully loaded base entity is visible and safely updated in normal field rooms. The pilot's distance, movement step and motion slot are provisional. Ground height copies the leader and there is no obstacle routing. Donald's collision bodies are disabled for the pilot. Check spawn, stop, turn, room exit and battle round trip in game before using this implementation beyond the pilot.
 
 ## Stage 437 (fork branch Re-Re-Reverse/Rebirth): Riku's first Ansem fight is fought at Combat = KH1 (Ansem at 240 HP), not skipped, version 0.198.38 (2026-11-27)
 

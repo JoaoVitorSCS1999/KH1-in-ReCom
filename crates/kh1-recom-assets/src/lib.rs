@@ -43,12 +43,16 @@
 #![warn(missing_docs)]
 
 pub mod ann;
+/// Donald's and Goofy's field animation generation.
+pub mod friends;
 pub mod build;
 pub mod camp_rows;
 pub mod shop_tabs;
 pub mod command_menu;
 pub mod convert;
 pub mod pam;
+pub mod ddd;
+pub mod ddd_fx;
 pub mod ddd_hair;
 pub mod terra;
 pub mod bbs_hair;

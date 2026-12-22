@@ -1418,6 +1418,15 @@ fn friend_changed(k: usize, obj: usize, out: bool) {
     }
 }
 
+/// A party member of the mod's (`super::field_follower`) out or gone: the same gauge as a friend
+/// card's, `k` 0 Donald, 1 Goofy. A card's own friend keeps it.
+pub(super) fn member_gauge(k: usize, actor: usize, out: bool) {
+    let held = FRIEND[k].load(Ordering::Relaxed);
+    if (out && held == 0) || (!out && held == actor) {
+        friend_changed(k, actor, out);
+    }
+}
+
 /// `CFriendDonald::beginStateAppear` (`0x1401DDC20(friend)`): Re:CoM's, then the gauge shows.
 pub unsafe extern "win64" fn donald_appear(f: usize) {
     orig::<FriendFn>(&ORIG_DONALD)(f);
@@ -1479,7 +1488,7 @@ static TARGET: Mutex<Option<Target>> = Mutex::new(None);
 /// Re:CoM's locked enemy: in battle, its lock-on on (`*(player+0x3F8)+0xE0`), the target handle
 /// `player+0x84C` an enemy (type 0x1004) with HP. As the movement code reads the lock
 /// (`win/movement.rs` `lock_target`); Assumption: that pair is Re:CoM's lock-on.
-unsafe fn locked_enemy(pl: usize) -> Option<usize> {
+pub(super) unsafe fn locked_enemy(pl: usize) -> Option<usize> {
     use super::movement::p;
     if pl == 0 || rd::<i32>(pl + p::BATTLE) == 0 {
         return None;

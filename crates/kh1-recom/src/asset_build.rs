@@ -383,6 +383,8 @@ fn run_job_inner(job: &Job, inputs: &[Input], say: &Say, guard: Option<&str>) ->
     }
     let mut opt = step::Options::new(job.game.clone(), step::Dest::Root(job.cache.clone()));
     opt.previews = false;
+    // Beside the cache folder, which is emptied on every build.
+    opt.ddd_cache = job.cache.parent().map(|p| p.join("ddd-cache"));
     let to = say.clone();
     step::set_sink(Some(Box::new(move |l: &str| to(l))));
     let r = step::run(&opt);

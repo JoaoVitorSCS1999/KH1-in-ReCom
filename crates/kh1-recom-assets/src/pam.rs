@@ -1,6 +1,6 @@
-//! PAM animation packs (BBS FM's Terra, version 1; version 2 is read too) and PMO skeletons, for Riku's cast and Guard
-//! motions (0.189.0: BBS FM's Terra, `crate::terra`; this file was `ddd.rs` until 0.193.0, when the Dream Drop Distance source
-//! was removed; fork owner, 2026-11-24: "pode remover o do DDD").
+//! PAM animation packs (BBS FM's Terra, version 1; DDD Riku's, version 2) and PMO skeletons, for Riku's cast and Guard
+//! motions (0.189.0: BBS FM's Terra, `crate::terra`; 0.199.0: DDD Riku, `crate::ddd`; this file was `ddd.rs` until 0.193.0,
+//! when the Dream Drop Distance source was removed; fork owner, 2026-11-24: "pode remover o do DDD").
 //!
 //! Formats (the workspace's `knowledge/BBS/bbs-terra-casts-guard-for-riku.md`, Checked (files) on the owner's install against
 //! OpenKh@41ac7b5 `OpenKh.Bbs/Pam.cs`):
@@ -272,4 +272,41 @@ pub fn world_rotations(c: &PamClip, skel: &RecomSkeleton, t: f64) -> Vec<M3> {
         out.push(if b.parent < 0 { l } else { m3(&l, &out[b.parent as usize]) });
     }
     out
+}
+
+/// Re:CoM Riku's bone → DDD Riku's PMO v4 (44 bones, Checked (files): the rest poses coincide for the body,
+/// from `knowledge/DDD/ddd-riku-animations.md` section 7). DDD has one neck bone (`kubi` → `atama`) vs Re:CoM's three
+/// (`neck1`/`neck2`/`neck3` → `head`), no forearm twist bones (`rx_rot`/`lx_rot`), and the weapon bone `R_buki` is
+/// 180° about Y from Re:CoM's `wep0` (handled by `flip_blade_roll` in `riku_skin`). Riku's bones with no DDD counterpart
+/// (fingers, belts, cuffs, twist bones, neck1/2, the Soul Eater chain under `wep0`) take his battle stance under their parent.
+pub const RIKU_FROM_DDD: &[(&str, &str)] = &[
+    ("Root", "Root"),
+    ("ex_1010_sk", "center"),
+    ("hip", "koshi"),
+    ("r_femur", "R_momo"),
+    ("r_tibia", "R_sune"),
+    ("r_foot", "R_ashi1"),
+    ("r_toes", "R_ashi2"),
+    ("l_femur", "L_momo"),
+    ("l_tibia", "L_sune"),
+    ("l_foot", "L_ashi1"),
+    ("l_toes", "L_ashi2"),
+    ("waist", "hara"),
+    ("chest1", "mune"),
+    ("neck3", "kubi"),
+    ("head", "atama"),
+    ("r_collar", "R_kata"),
+    ("r_uparm", "R_ude1"),
+    ("r_foarm", "R_ude2"),
+    ("r_hand", "R_te"),
+    ("l_collar", "L_kata"),
+    ("l_uparm", "L_ude1"),
+    ("l_foarm", "L_ude2"),
+    ("l_hand", "L_te"),
+    ("wep0", "R_buki"),
+];
+
+/// The retarget map (Riku's bones → DDD's indices).
+pub fn riku_from_ddd(riku: &RecomSkeleton, ddd: &RecomSkeleton) -> Vec<Option<usize>> {
+    riku.bones.iter().map(|b| RIKU_FROM_DDD.iter().find(|(r, _)| *r == b.name).and_then(|(_, d)| ddd.find(d))).collect()
 }

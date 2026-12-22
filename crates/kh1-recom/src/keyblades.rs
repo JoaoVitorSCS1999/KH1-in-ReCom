@@ -73,7 +73,8 @@ pub fn spare_range_nonzero(range: &[u8]) -> Vec<usize> {
         || (crate::summons::BLOCK_FIRST..=crate::summons::BLOCK_LAST).contains(&o)
         || (crate::abilities::EXT_FIRST..=crate::abilities::EXT_LAST).contains(&o)
         || (crate::abilities::SKILL_EXT_FIRST..=crate::abilities::SKILL_EXT_LAST).contains(&o)
-        || (crate::riku::dark_block::FIRST..=crate::riku::dark_block::LAST).contains(&o);
+        || (crate::riku::dark_block::FIRST..=crate::riku::dark_block::LAST).contains(&o)
+        || (crate::party_abilities::BLOCK_FIRST..=crate::party_abilities::BLOCK_LAST).contains(&o);
     range
         .iter()
         .enumerate()
@@ -987,9 +988,9 @@ mod tests {
         r[crate::riku::dark_block::FIRST - SPARE_FIRST] = 0x69;
         r[crate::riku::dark_block::LAST - SPARE_FIRST] = 1;
         assert!(spare_range_nonzero(&r).is_empty());
-        r[crate::riku::dark_block::LAST + 1 - SPARE_FIRST] = 3;
-        assert_eq!(spare_range_nonzero(&r), vec![crate::riku::dark_block::LAST + 1]);
-        r[crate::riku::dark_block::LAST + 1 - SPARE_FIRST] = 0;
+        r[crate::party_abilities::BLOCK_LAST + 1 - SPARE_FIRST] = 3;
+        assert_eq!(spare_range_nonzero(&r), vec![crate::party_abilities::BLOCK_LAST + 1]);
+        r[crate::party_abilities::BLOCK_LAST + 1 - SPARE_FIRST] = 0;
         r[0] = 1;
         r[SPARE_LAST - SPARE_FIRST] = 2;
         assert_eq!(spare_range_nonzero(&r), vec![SPARE_FIRST, SPARE_LAST]);
