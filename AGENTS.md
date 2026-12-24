@@ -180,6 +180,13 @@ Fork owner, 2026-12-13, verbatim: "no mod de kh recom, quero implementar a roupa
 - **Unlock: not made** (workspace rule 13). Only `all_unlock` (development builds) opens it; save spare bit 0x40 is kept for it. Proposed: Sora beating the Riku Replica at the end of his story (not confirmed by the owner; its flag not yet found).
 - **Checked**: tests, the Windows build, offline posed renders (idle, run, jump). **Not checked**: in game.
 
+## Release 0.198.64 without the party members (2026-12-22)
+
+Fork owner, 2026-12-22, verbatim: "pega então uma versão anterior aos party members"; "ss" to splitting them out of the release.
+
+- **Change** (`settings`): `party_members` joins `DEV_KEYS`: a released DLL ignores the key, never writes it, and the default ini no longer lists it; `release_view` resets it. `win::field_follower::install`: the `kh1-recom-donald-pilot` marker counts only with the cargo feature `dev`. So no released DLL turns Donald and Goofy on; their code stays in the tree for development.
+- **Checked**: `cargo test --workspace` (`debug_keys_live_only_in_development_builds` now covers 8 keys).
+
 ## Stage 464 (fork branch Re-Re-Reverse/Rebirth): DDD Riku's Guard, casts and hair from the player's install, version 0.198.64 (2026-12-13)
 
 Fork owner, 2026-12-13, verbatim, in game: "BOA mas precisa ajustar a animacao pro corpo do Recom ele fica com os pe flutuando"; later "as animacoes ficaram mt boas".
