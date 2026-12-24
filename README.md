@@ -26,6 +26,36 @@ it goes to them. This fork builds on their work with the vision above: Riku in R
 Re:CoM-flavoured additions. Fixes that also apply to the original are offered to the author as pull requests
 ([PATCHED.md](PATCHED.md)).
 
+## What this fork changes from the original
+
+Compared with PM2CRAZY's version 0.143.1, which this fork started from:
+
+- **Riku is playable with real-time combat in Reverse/Rebirth** (the original's KH1 combat is Sora's): movement, his own combo,
+  Guard, MP and spells learned through his story, items, Enemy Skills, abilities, shortcuts, his sleights and the KH1 HUD.
+- **Dark Mode** in real time, on Re:CoM's Dark Points and gauge, with Dark Riku's own sleights paid in DP.
+- **Guard** follows KH1's rules for Sora and Riku: an attack is blocked where it meets the blade from in front, and shots are turned
+  back at their caster.
+- **KH1 FM's Auto Lock and Target Lock**, with KH1's auto-target ring.
+- **Costumes, hair and a Keyblade**, earned in the story ([list](#unlockables)), changed in the camp menu without leaving the room.
+- **Riku's first Ansem fight** is fought in real time.
+- **Fixes**: the KH1 HUD works with KH1 texture mods; button glyphs follow the controller type.
+
+## Unlockables
+
+Cosmetics are earned in the story of the save you play, and chosen in the camp menu under Costumes.
+
+| For | Cosmetic | How to unlock |
+|---|---|---|
+| Sora | Halloween Town costume | reach Halloween Town |
+| Sora | Riku's Outfit | defeat the Riku Replica for the first time |
+| Sora | Riku's Dark Mode outfit | defeat the Riku Replica for the last time |
+| Riku | Dark Mode costume | reach Dark Mode once |
+| Riku | Keyblade of Heart | reach Dark Mode once |
+| Riku | Halloween Town costume | reach Halloween Town |
+| Riku | BBS hair | defeat Vexen |
+| Riku | KH2 hair | defeat the Riku Replica |
+| Riku | Dream Drop Distance hair | master all 7 spells (level 3) |
+
 ## State of the mod
 
 **In active development and testing.** Most systems are built and covered by tests, but much has not been
@@ -47,20 +77,18 @@ has not been done.
   auto-target ring.
 - **Effects, sounds and HUD**: KH1's effects and sounds, and the KH1 HUD (HP gauge and MP ring, the command
   menu, party gauges, popups), with Re:CoM's own HUD as an option.
-- **Costume**: Sora's Halloween Town costume in every world, unlocked by reaching Halloween Town.
+- **Costumes**: Halloween Town in every world, Riku's outfit and Riku's Dark Mode outfit ([how to unlock](#unlockables)).
 
 ### Riku (Reverse/Rebirth)
 
-- KH1-style movement (`riku_kh1_movement`, off while it is tested), Attack, MP, his own command menu with
+- KH1-style movement, Attack, MP, his own command menu with
   his Sleights list and shortcuts, and the KH1 HUD.
 - His own Guard (KH1 Riku's): it blocks, turns shots back and allows Counterattack. He also gets Sora's
   combat rules, items, Enemy Skills and an Abilities page.
 - **Dark Mode stays Re:CoM's.** His Dark Points start and end it on Re:CoM's Dark gauge, once the story gives
   it to him. Dark Riku's own sleights cost DP instead of MP and carry Re:CoM's Heartless emblem in the
   menus.
-- Cosmetic costumes, changed in place with his transformation:
-  - Dark Mode costume and the Keyblade of Heart, unlocked by his first Dark Mode;
-  - Halloween Town costume, unlocked by reaching Halloween Town.
+- Costumes, hair (KH2's, BBS's, Dream Drop Distance's) and the Keyblade of Heart, changed in place ([how to unlock](#unlockables)).
 
 ### Not done yet
 
@@ -104,9 +132,9 @@ or when the game itself is updated.
 If KH1 Final Mix is not installed, the title says "KH1 FM not found: playing without KH1 files" and the game
 goes on without them.
 
-The games used are all in the KH 1.5+2.5 collection: Re:CoM and KH1 FM (required), KH2 FM (Riku's KH2 hair and the
-Keyblade models) and Birth by Sleep FM (Riku's spell and Block motions). A missing optional game only leaves that part
-with Re:CoM's or KH1's own motions and models; no other collection is needed.
+Games used: Re:CoM and KH1 FM (required); KH2 FM (Riku's KH2 hair and the Keyblade models), Birth by Sleep FM (his BBS hair) and
+KINGDOM HEARTS HD 2.8 on Steam (his Dream Drop Distance hair, Guard and spell motions) are optional. Without an optional game, that
+part keeps Re:CoM's or KH1's own motions and models.
 
 **Updating:** in the Mods Manager, check for updates and update the mod, then Build.
 
@@ -128,8 +156,7 @@ Everything is in `kh1-recom.ini` (each key is explained in the file) and in the 
 | `target_lock` | `auto` | KH1's Target Lock: `auto` (R1 again unlocks) or `manual` (unlocks when R1 is let go) |
 | `riku_kh1_movement` | `on` | KH1's combat and movement for Riku in Reverse/Rebirth (on out of the box) |
 | `riku_costume`, `riku_keyblade`, `sora_costume` | `default`, `soul_eater`, `default` | the cosmetic costumes and Keyblade, once unlocked |
-| `riku_hair` | `recom` | Riku's hair: `recom`, `kh2` (KH2 Riku's) or `bbs` (BBS kid Riku's); default attire, Halloween Town and the Dark Form skin (the battle's Dark Mode keeps Re:CoM's); needs the 1.5+2.5 collection |
-| `all_unlock` | `off` | **for debug only**: unlocks every costume and cosmetic Keyblade |
+| `riku_hair` | `recom` | Riku's hair: `recom`, `kh2`, `bbs` or `ddd`, once unlocked |
 
 ## Build
 

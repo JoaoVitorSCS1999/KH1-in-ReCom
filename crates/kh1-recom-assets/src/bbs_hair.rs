@@ -147,6 +147,8 @@ pub struct PmoVert {
     pub uv: [f64; 2],
     /// Index of the dominant-weight bone in the skeleton (none: the model has no skeleton).
     pub bone: usize,
+    /// Every bone with a weight above zero, and the weight.
+    pub weights: Vec<(usize, f64)>,
 }
 
 /// One mesh chunk.
@@ -301,7 +303,8 @@ pub fn parse_pmo(b: &[u8]) -> Result<Pmo> {
                     }
                 };
                 let dom = w.iter().enumerate().fold((0usize, f64::MIN), |a, (k, &x)| if x > a.1 { (k, x) } else { a }).0;
-                verts.push(PmoVert { pos: pos.map(|x| x * scale), uv, bone: bt[dom.min(7)] as usize });
+                let weights = w.iter().enumerate().filter(|(_, &x)| x > 0.0).map(|(k, &x)| (bt[k.min(7)] as usize, x)).collect();
+                verts.push(PmoVert { pos: pos.map(|x| x * scale), uv, bone: bt[dom.min(7)] as usize, weights });
             }
             p += vcnt * vsz;
             p += p % 4;

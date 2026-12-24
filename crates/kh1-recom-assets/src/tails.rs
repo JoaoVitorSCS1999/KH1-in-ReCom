@@ -55,7 +55,7 @@ fn tail_bones(sk: &RecomSkeleton) -> Vec<usize> {
 }
 
 /// Per frame, per bone: (translation, rotation radians, scale), the clip's own samples.
-fn rows_of(c: &Clip) -> Vec<Vec<[f64; 9]>> {
+pub(crate) fn rows_of(c: &Clip) -> Vec<Vec<[f64; 9]>> {
     (0..c.frames.max(1) as usize)
         .map(|f| {
             (0..c.bones as usize)
@@ -68,7 +68,7 @@ fn rows_of(c: &Clip) -> Vec<Vec<[f64; 9]>> {
         .collect()
 }
 
-fn local(row: &[f64; 9]) -> Aff {
+pub(crate) fn local(row: &[f64; 9]) -> Aff {
     let mut r = rot_xyz(row[3], row[4], row[5]);
     for (line, sc) in r.iter_mut().zip([row[6], row[7], row[8]]) {
         for v in line.iter_mut() {
@@ -78,7 +78,7 @@ fn local(row: &[f64; 9]) -> Aff {
     Aff { r, t: [row[0], row[1], row[2]] }
 }
 
-fn world(sk: &RecomSkeleton, row: &[[f64; 9]]) -> Vec<Aff> {
+pub(crate) fn world(sk: &RecomSkeleton, row: &[[f64; 9]]) -> Vec<Aff> {
     let mut w: Vec<Aff> = Vec::with_capacity(sk.bones.len());
     for (i, b) in sk.bones.iter().enumerate() {
         let l = if i < row.len() { local(&row[i]) } else { b.local };
@@ -117,7 +117,7 @@ fn copy_tails(rows: &mut [Vec<[f64; 9]>], c: &Clip, src: &Clip, tails: &[usize])
 }
 
 /// `v · M` turns `v` by `angle` (radians) about the unit `axis` (row vectors, as [`Aff`]).
-fn axis_angle(axis: [f64; 3], angle: f64) -> M3 {
+pub(crate) fn axis_angle(axis: [f64; 3], angle: f64) -> M3 {
     let (s, c) = angle.sin_cos();
     let [x, y, z] = axis;
     let t = 1.0 - c;

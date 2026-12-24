@@ -151,7 +151,7 @@ pub(crate) fn set_item(item: crate::menu::Item, v: usize) {
         // SAFETY: two checked writes of Re:CoM's static tables (the camp: no player is being built).
         // Fork (0.170.0): Sora's costume, from the next room or battle.
         // SAFETY: checked writes of Re:CoM's static tables (the camp: no player is being built).
-        Item::SoraCostume => unsafe { sora_costume::apply(base(), s.sora_halloween && sora_costume::unlocked()) },
+        Item::SoraCostume => unsafe { sora_costume::refresh(base()) },
         Item::Costume | Item::Blade | Item::Hair => unsafe {
             riku_skin::apply(base(), riku_skin::chosen(&s));
             riku_skin::costume_chosen(base());
@@ -354,6 +354,7 @@ fn install_movement(base: usize, s: &Settings, dirs: &[PathBuf], game_dir: &Path
         fx::preload(recom_bases(dirs).into_iter().map(|b| b.join(crate::fx::MANIFEST)).find(|p| p.is_file()).as_deref());
     }
     // Riku's Dark Form skin (fork): its groups' rows go in the same table.
+    sora_costume::preload(&recom_bases(dirs));
     riku_skin::preload(recom_bases(dirs).into_iter().map(|b| b.join(kh1_recom_assets::riku_skin::MANIFEST)).find(|p| p.is_file()).as_deref());
     install_attack(base, s, stats_file.as_deref(), bar_file.as_deref(), menu_file.as_deref(), hud_file.as_deref(), sound_file.as_deref());
     // M13 stage 2: KH1's system bank also carries the KH1 effects' sounds, so it is read even

@@ -270,6 +270,7 @@ fn run_inner(opt: &Options) -> Result<(), String> {
     progress(stage::MOTIONS, None);
     // M9 9a: the KH1 sound cues of the combo modifiers' motions (their SES entries, below).
     let kh1_set = kh1_formats::mset::MotionSet::parse(&mset).map_err(|e| format!("xa_ex_0010.mset: {e}"))?;
+    let sora_pack = ann.clone();
     let built = build_with_held(&Inputs { mset, mdls, ann, mdl, weapon, xl }, held_in.as_ref(), opt_build).map_err(|e| e.to_string())?;
     let t_conv = t1.elapsed();
     let n_recom = built.recom_entries();
@@ -563,6 +564,25 @@ fn run_inner(opt: &Options) -> Result<(), String> {
             for (rel, bytes) in kh1_recom_assets::keyblade::mod_files(m.group, c).map_err(|e| e.to_string())? {
                 write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), &bytes)?;
             }
+        }
+    }
+    // Sora in Riku's Dark Mode outfit (Re:CoM's own files). Not fatal: without it the costume is not offered. (Vanitas's attire,
+    // `vanitas::build`, had this group until 0.198.75; not built any more.)
+    // The same for Riku's normal outfit (0.198.77). Each on its own: one that fails leaves the other.
+    let pack = if built.changed { &built.bytes } else { &sora_pack };
+    let outfits = [
+        ("Dark Mode outfit", kh1_recom_assets::sora_dark::GROUP, kh1_recom_assets::sora_dark::build(&arc, &keys, pack)),
+        ("Riku's outfit", kh1_recom_assets::sora_riku::GROUP, kh1_recom_assets::sora_riku::build(&arc, &keys, pack)),
+    ];
+    for (name, group, files) in outfits {
+        match files {
+            Ok(files) => {
+                for (rel, bytes) in &files {
+                    write(&rel.split('/').fold(root.clone(), |p, s| p.join(s)), bytes)?;
+                }
+                println!("Sora's {name}: group {group}");
+            }
+            Err(e) => println!("note: Sora's {name} not built: {e}"),
         }
     }
     // Riku's Dark Form skin (fork, 0.154.0): Dark Riku's model with Riku's motions retargeted,

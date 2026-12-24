@@ -211,7 +211,11 @@ impl SettingsPage {
                                 3 => crate::menu::HAIR_DDD_LOCKED,
                                 _ => crate::menu::HAIR_BBS_LOCKED,
                             }),
-                            menu::Item::SoraCostume => (v == 1 && !super::sora_costume::unlocked()).then_some(crate::menu::SORA_COSTUME_LOCKED),
+                            menu::Item::SoraCostume => match v {
+                                1 if !super::sora_costume::unlocked() => Some(crate::menu::SORA_COSTUME_LOCKED),
+                                2.. if !super::sora_costume::outfit_open(v as u8) => Some(if v == 3 { crate::menu::SORA_RIKU_LOCKED } else { crate::menu::SORA_DARK_LOCKED }),
+                                _ => None,
+                            },
                             _ => None,
                         };
                         if let Some(text) = locked {

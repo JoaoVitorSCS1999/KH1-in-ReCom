@@ -413,8 +413,8 @@ pub fn facing(p: [[f64; 3]; 3], centre: [f64; 3]) -> u32 {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RTri {
     pub(crate) v: [MeshVertex; 3],
-    strip: usize,
-    pos: usize,
+    pub(crate) strip: usize,
+    pub(crate) pos: usize,
     pub(crate) tex: u32,
 }
 
@@ -457,9 +457,9 @@ pub(crate) fn extract(list: &[MeshPacket]) -> Result<Vec<RTri>> {
 }
 
 /// A strip: the vertices, the first two as they are drawn after a restart.
-struct Seg {
-    tex: u32,
-    verts: Vec<MeshVertex>,
+pub(crate) struct Seg {
+    pub(crate) tex: u32,
+    pub(crate) verts: Vec<MeshVertex>,
 }
 
 fn start_of(v: MeshVertex) -> MeshVertex {
@@ -467,7 +467,7 @@ fn start_of(v: MeshVertex) -> MeshVertex {
 }
 
 /// Runs of consecutive triangles of one source strip become one strip each.
-fn segments(tris: &[&RTri]) -> Vec<Seg> {
+pub(crate) fn segments(tris: &[&RTri]) -> Vec<Seg> {
     let mut segs: Vec<Seg> = Vec::new();
     let mut last: Option<&RTri> = None;
     for &t in tris {
@@ -484,7 +484,7 @@ fn segments(tris: &[&RTri]) -> Vec<Seg> {
 
 /// Packs strips into packets of one texture and at most `max_v` vertices (a split strip continues from its last two
 /// vertices), as `keyblade::packets` does.
-fn pack(segs: &[Seg], fmt: u16, gif: u32, regs: u32, max_v: usize) -> Vec<MeshPacket> {
+pub(crate) fn pack(segs: &[Seg], fmt: u16, gif: u32, regs: u32, max_v: usize) -> Vec<MeshPacket> {
     let textured = fmt == FMT_TEXTURED;
     let mut out: Vec<MeshPacket> = Vec::new();
     let mut cur_tex = u32::MAX;
@@ -518,7 +518,7 @@ fn pack(segs: &[Seg], fmt: u16, gif: u32, regs: u32, max_v: usize) -> Vec<MeshPa
     out
 }
 
-fn max_vertices(list: &[MeshPacket], stride: usize) -> usize {
+pub(crate) fn max_vertices(list: &[MeshPacket], stride: usize) -> usize {
     let limit = (MAX_PACKET_QW - 2) / stride;
     list.iter().map(|p| p.verts.len()).max().map_or(limit, |m| m.clamp(3, limit))
 }

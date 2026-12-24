@@ -128,6 +128,7 @@ fn paint(dst: &Image, src: &Image, turn: bool, crystal: bool) -> Image {
     }
     let top = sum.iter().copied().max().unwrap_or(0).max(1) as f64;
     let tint = sum.map(|s| s as f64 / top);
+    let tint = { let _ = tint; [1.0, 0.0, 1.0] }; // TEMPORARY colour test: magenta. Do not commit.
     let opaque = dst.px.iter().all(|p| p[3] == 255);
     let mut px = Vec::with_capacity(dst.w * dst.h);
     for y in 0..dst.h {

@@ -222,7 +222,7 @@ pub struct Settings {
     pub riku_hair: u8,
     /// Fork (0.170.0): Sora's costume (camp menu > Costumes): false Default Attire, true Halloween
     /// Town (Re:CoM's Halloween model in every world); only once Sora has reached Halloween Town.
-    pub sora_halloween: bool,
+    pub sora_costume: u8,
     /// Debug (M7, until stage 7.11 earns spells): Sora has all 7 spells at level 3.
     pub kh1_all_spells: bool,
     /// Debug (M9): every ability of the equip screen is equipped, AP ignored (not written to the
@@ -367,7 +367,7 @@ impl Kh1Abilities {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { combat: Mode::Kh1, guard_reactions: true, enemy_pace: Mode::Recom, enemy_ai: Mode::Kh1, damage: Mode::Recom, boss_revenge: true, effects: Mode::Kh1, sounds: Mode::Kh1, camera: Camera::Recom, auto_camera: true, auto_lock: true, party_members: false, target_lock_manual: false, config_menu: true, asset_build: true, abilities: Kh1Abilities::default(), dodge_roll: RollMode::Recom, run_speed: Mode::Recom, jump_height: Mode::Kh1, air_speed: Mode::Kh1, debug_attack: false, riku_kh1_movement: true, riku_costume: 0, all_unlock: false, riku_free_magic: false, riku_dark_mode: false, riku_heart_blade: false, riku_hair: 0, sora_halloween: false, kh1_all_spells: false, kh1_all_abilities: false, kh1_test_items: false, menu_language: "us".into(), hud: Mode::Kh1, hud_parts: HudParts::default() }
+        Settings { combat: Mode::Kh1, guard_reactions: true, enemy_pace: Mode::Recom, enemy_ai: Mode::Kh1, damage: Mode::Recom, boss_revenge: true, effects: Mode::Kh1, sounds: Mode::Kh1, camera: Camera::Recom, auto_camera: true, auto_lock: true, party_members: false, target_lock_manual: false, config_menu: true, asset_build: true, abilities: Kh1Abilities::default(), dodge_roll: RollMode::Recom, run_speed: Mode::Recom, jump_height: Mode::Kh1, air_speed: Mode::Kh1, debug_attack: false, riku_kh1_movement: true, riku_costume: 0, all_unlock: false, riku_free_magic: false, riku_dark_mode: false, riku_heart_blade: false, riku_hair: 0, sora_costume: 0, kh1_all_spells: false, kh1_all_abilities: false, kh1_test_items: false, menu_language: "us".into(), hud: Mode::Kh1, hud_parts: HudParts::default() }
     }
 }
 
@@ -524,14 +524,16 @@ riku_costume = default
 ;   files (kh1-riku-skin.json).
 riku_keyblade = soul_eater
 ;
-; riku_hair = recom | kh2 | bbs: Riku's hair (camp menu > Costumes), cosmetic: Re:CoM's, KH2 Riku's or BBS's
-;   kid Riku's. Default attire and Halloween Town (Dark Mode keeps Re:CoM's). Needs the asset step's files
-;   (kh1-riku-skin.json) and the 1.5+2.5 collection (KH2 FM for kh2, BBS FM for bbs). (Dream Drop's hair, `ddd`,
-;   was removed.)
+; riku_hair = recom | kh2 | bbs | ddd: Riku's hair (camp menu > Costumes), cosmetic: Re:CoM's, KH2 Riku's, BBS's
+;   kid Riku's or Dream Drop Distance's. Each once Riku has earned it in the save: bbs by defeating Vexen, kh2 by
+;   defeating the Riku Replica, ddd by mastering all 7 spells. Needs the asset step's files (kh1-riku-skin.json) and
+;   the game it comes from (KH2 FM, BBS FM; ddd: KINGDOM HEARTS HD 2.8).
 riku_hair = recom
 ;
-; sora_costume = default | halloween: Sora's costume (camp menu > Costumes): Re:CoM's Halloween
-;   Town model in every world. Only once Sora has reached Halloween Town in the save.
+; sora_costume = default | halloween | dark | riku: Sora's costume (camp menu > Costumes): Re:CoM's Halloween
+;   Town model in every world (once Sora has reached Halloween Town in the save), Riku's Dark Mode outfit
+;   (once Sora has beaten the Riku Replica for the last time) or Riku's normal outfit (once he has beaten
+;   him the first time).
 sora_costume = default
 ;
 ; menu_language = us | uk | fr | gr | it | sp: the language of the command menu's KH1 words.
@@ -746,9 +748,12 @@ pub fn parse(text: &str) -> (Settings, Vec<String>) {
                 _ => warnings.push(bad("riku_hair must be recom, kh2, bbs or ddd")),
             },
             "sora_costume" => match v.trim().to_ascii_lowercase().as_str() {
-                "default" => s.sora_halloween = false,
-                "halloween" => s.sora_halloween = true,
-                _ => warnings.push(bad("sora_costume must be default or halloween")),
+                "default" => s.sora_costume = 0,
+                "halloween" => s.sora_costume = 1,
+                // 0.198.65..0.198.74: Vanitas's attire had this place.
+                "dark" | "vanitas" => s.sora_costume = 2,
+                "riku" => s.sora_costume = 3,
+                _ => warnings.push(bad("sora_costume must be default, halloween, dark or riku")),
             },
             // Older files (0.154..0.177): on = Dark Mode.
             "riku_dark_skin" => match parse_switch(v) {
@@ -920,7 +925,7 @@ pub fn store(text: &str, s: &Settings) -> String {
     let t = dev_key(t, "riku_dark_mode", switch_str(s.riku_dark_mode));
     let t = set_key(&t, "riku_keyblade", if s.riku_heart_blade { "heart" } else { "soul_eater" });
     let t = set_key(&t, "riku_hair", ["recom", "kh2", "bbs", "ddd"][s.riku_hair.min(3) as usize]);
-    let t = set_key(&t, "sora_costume", if s.sora_halloween { "halloween" } else { "default" });
+    let t = set_key(&t, "sora_costume", ["default", "halloween", "dark", "riku"][s.sora_costume.min(3) as usize]);
     let t = dev_key(t, "kh1_all_spells", switch_str(s.kh1_all_spells));
     let t = dev_key(t, "kh1_all_abilities", switch_str(s.kh1_all_abilities));
     let t = dev_key(t, "kh1_test_items", switch_str(s.kh1_test_items));
@@ -1085,7 +1090,7 @@ mod tests {
 
     #[test]
     fn store_round_trips() {
-        let s = Settings { combat: Mode::Recom, guard_reactions: false, enemy_pace: Mode::Kh1, enemy_ai: Mode::Recom, damage: Mode::Kh1, boss_revenge: false, effects: Mode::Recom, sounds: Mode::Recom, camera: Camera::Kh1, auto_camera: false, auto_lock: false, party_members: true, target_lock_manual: true, config_menu: false, asset_build: false, abilities: Kh1Abilities { high_jump: true, glide: true, ..Default::default() }, dodge_roll: RollMode::Kh1, run_speed: Mode::Kh1, jump_height: Mode::Recom, air_speed: Mode::Recom, debug_attack: true, riku_kh1_movement: true, riku_costume: 2, all_unlock: true, riku_free_magic: false, riku_dark_mode: true, riku_heart_blade: true, riku_hair: 2, sora_halloween: true, kh1_all_spells: true, kh1_all_abilities: true, kh1_test_items: true, menu_language: "fr".into(), hud: Mode::Kh1, hud_parts: HudParts { gauge: false, recom_hp_place: false, mp_ring: true, menu: true, party: false, hide_hp: false, hide_minimap: true, hide_friends: false, hide_prizes: true, room_plate_top: false } };
+        let s = Settings { combat: Mode::Recom, guard_reactions: false, enemy_pace: Mode::Kh1, enemy_ai: Mode::Recom, damage: Mode::Kh1, boss_revenge: false, effects: Mode::Recom, sounds: Mode::Recom, camera: Camera::Kh1, auto_camera: false, auto_lock: false, party_members: true, target_lock_manual: true, config_menu: false, asset_build: false, abilities: Kh1Abilities { high_jump: true, glide: true, ..Default::default() }, dodge_roll: RollMode::Kh1, run_speed: Mode::Kh1, jump_height: Mode::Recom, air_speed: Mode::Recom, debug_attack: true, riku_kh1_movement: true, riku_costume: 2, all_unlock: true, riku_free_magic: false, riku_dark_mode: true, riku_heart_blade: true, riku_hair: 2, sora_costume: 2, kh1_all_spells: true, kh1_all_abilities: true, kh1_test_items: true, menu_language: "fr".into(), hud: Mode::Kh1, hud_parts: HudParts { gauge: false, recom_hp_place: false, mp_ring: true, menu: true, party: false, hide_hp: false, hide_minimap: true, hide_friends: false, hide_prizes: true, room_plate_top: false } };
         let t = store(DEFAULT_FILE, &s);
         let (back, w) = parse(&t);
         // 0.198.18: a released DLL neither writes nor reads the debug keys.

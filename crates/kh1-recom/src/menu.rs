@@ -96,7 +96,7 @@ pub enum Item {
     Costume,
     /// `riku_keyblade` (fork, 0.160.0): Soul Eater / Keyblade of Heart.
     Blade,
-    /// `sora_costume` (fork, 0.170.0): Default Attire / Halloween Town.
+    /// `sora_costume` (fork, 0.170.0): Default Attire / Halloween Town / Dark Mode / Riku's Outfit (0.198.77).
     SoraCostume,
     /// `riku_hair` (fork, 0.186.0): Re:CoM / KH2 / BBS (0.194.0).
     Hair,
@@ -169,7 +169,10 @@ pub const HAIR_BBS_LOCKED: &[u8] = b"Riku must defeat Vexen once to wear this ha
 pub const HAIR_DDD_LOCKED: &[u8] = b"Riku must master all 7 spells (level 3) to wear this hair.\0";
 const BLADES: &[&[u8]] = &[b"Soul Eater\0", b"Keyblade of Heart\0"];
 const HAIRS: &[&[u8]] = &[b"Re:CoM\0", b"KH2\0", b"BBS\0", b"DDD\0"];
-const SORA_COSTUMES: &[&[u8]] = &[b"Default Attire\0", b"Halloween Town\0"];
+const SORA_COSTUMES: &[&[u8]] = &[b"Default Attire\0", b"Halloween Town\0", b"Dark Mode\0", b"Riku's Outfit\0"];
+/// Riku's outfits on Sora before they are earned (`crate::sora_unlocks`).
+pub const SORA_DARK_LOCKED: &[u8] = b"Defeat the Riku Replica for the last time to wear this.\0";
+pub const SORA_RIKU_LOCKED: &[u8] = b"Defeat the Riku Replica once to wear this attire.\0";
 pub const SORA_COSTUME_LOCKED: &[u8] = b"Sora must reach Halloween Town once to wear this attire.\0";
 pub const BLADE_LOCKED: &[u8] = b"Riku must reach Dark Mode once to hold this Keyblade.\0";
 
@@ -259,7 +262,7 @@ impl Item {
             Item::TargetLock => b"Manual: the lock lasts while R1 is held. KH1 only.\0",
             Item::Costume => b"Dark Mode: his first Dark Mode. Halloween Town: visiting it.\0",
             Item::Blade => b"Keyblade of Heart: Riku-Ansem's. Unlocked by Riku's first Dark Mode.\0",
-            Item::SoraCostume => b"Halloween Town: Sora's costume there. Unlocked by visiting it.\0",
+            Item::SoraCostume => b"Halloween Town: visiting it. Riku's attires: the Riku Replica.\0",
             Item::Hair => b"KH2: his KH2 hair. BBS: kid Riku's (needs the 1.5+2.5 collection). DDD: DDD Riku's hair (master all 7 spells).\0",
         }
     }
@@ -326,7 +329,7 @@ impl Item {
             Item::TargetLock => s.target_lock_manual as usize,
             Item::Costume => s.riku_costume.min(2) as usize,
             Item::Blade => s.riku_heart_blade as usize,
-            Item::SoraCostume => s.sora_halloween as usize,
+            Item::SoraCostume => s.sora_costume as usize,
             Item::Hair => s.riku_hair.min(3) as usize,
         }
     }
@@ -365,7 +368,7 @@ impl Item {
             Item::TargetLock => s.target_lock_manual = v == 1,
             Item::Costume => s.riku_costume = v.min(2) as u8,
             Item::Blade => s.riku_heart_blade = v == 1,
-            Item::SoraCostume => s.sora_halloween = v == 1,
+            Item::SoraCostume => s.sora_costume = v.min(3) as u8,
             Item::Hair => s.riku_hair = v.min(3) as u8,
         }
     }
@@ -629,7 +632,7 @@ mod tests {
 
     #[test]
     fn texts_are_terminated_ascii_and_fit_the_help_box() {
-        let mut all: Vec<&[u8]> = vec![COSTUME_LOCKED, RIKU_HALLOWEEN_LOCKED, BLADE_LOCKED, SORA_COSTUME_LOCKED, HAIR_KH2_LOCKED, HAIR_BBS_LOCKED];
+        let mut all: Vec<&[u8]> = vec![COSTUME_LOCKED, RIKU_HALLOWEEN_LOCKED, BLADE_LOCKED, SORA_COSTUME_LOCKED, SORA_DARK_LOCKED, SORA_RIKU_LOCKED, HAIR_KH2_LOCKED, HAIR_BBS_LOCKED];
         for p in Page::ALL {
             all.extend([p.label(), p.help()]);
             for it in p.items() {

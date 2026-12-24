@@ -1,11 +1,15 @@
 # AGENTS.md: KH1 combat in Re:Chain of Memories
 
+**Start the session in `/home/johnmoore/Projects/.own/KH-Modding-Workspace`**, not in this repo: the
+shared agents, skills and delegation rules load only there.
+
 Read first, every session:
 
 1. `docs/design-philosophy-instructions.md`
 2. `docs/engineering-rules.md`
 3. `docs/tester-requests.md` (its rules win if they differ)
 4. The top ~15 stages below.
+5. `docs/crash-causes.md`: every crash and the rule that keeps it from coming back. Add one entry per new crash.
 
 **Donald and Goofy (party members) must work exactly as in KH1.** Read KH1's rule first and port it;
 never invent a value, not even as a placeholder (`docs/design-philosophy-instructions.md` § Donald
@@ -14,6 +18,167 @@ and Goofy are KH1's; map and open list: `docs/party-members.md`).
 Work only on branch `testing`. Stages are newest first.
 
 ---
+
+## Release 0.198.81: Riku's outfits for Sora, earned; the README against the original (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim: "ja faz uma release do que temos com os requisitos dos desbloqueáveis e já lança na nexus"; "atuaoliza a descrição do nosso mod tbm com o que foi alterado em relação ao original".
+
+- **Change**: README (what the fork changes from 0.143.1, the unlock table, games used), `mod.yml`'s description, the ini's `riku_hair` text. `main`'s 0.198.64 release change merged back: the party members stay in development builds.
+- **Not checked**: Sora's two outfit unlocks in game (the tests cover the rule; every in-game test so far had `all_unlock`).
+
+## Stage 481 (fork branch Re-Re-Reverse/Rebirth): the back of Riku's Outfit and the size of Dark Mode's coat, version 0.198.81 (2026-12-23)
+
+Fork owner, 2026-12-23, on 0.198.80 with two screenshots, verbatim: "sora normal rikus skin  back is kinda weird [Image #2] and sora darkmode riku skin skirt is too large [Image #3]".
+
+- **Back**: Riku's waist caves in (5 cm behind the spine's line, his shoulder blades 11; Sora's shirt is at 10 there). `Shape::back`: the depth behind the spine's joints by height, per outfit; Riku's Outfit's lower back filled and shoulder blades flattened, Dark Mode's waist a little.
+- **Coat**: fitted with the hips' width and kept off legs of the old thickness. `COAT` / `skirt`: width 0.76 at the hem, length 0.84, mesh and motion joints alike; `KEEP_OFF` for the slimmer legs.
+- **Measured** over 174 clips: fastest 35.1 cm a frame (before 46.5, limit 40), hand through the coat at most 124 times (before 155), in 17 clips (before 19); in a leg at most 2.29 % (before 1.34, limit 3).
+- **Checked**: renders beside Sora in idle and run, close-ups of the back and the coat in idle, run and two more clips; `tools/test-affected.sh` 1159 of 1161 (the two that fail are Stage 474's, Riku's casts). In game (fork owner, 2026-12-23): "ok its much better now".
+
+## Stage 480 (fork branch Re-Re-Reverse/Rebirth): Sora's proportions in Riku's two outfits, version 0.198.80 (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim: "for sora riku outfit and darkmode we need to fix the body proportions according to soras ones".
+
+- **Cause**: the joints were Sora's, but one thickness for the whole arm and one for the whole leg kept Riku's older build (Dark Mode's forearm 8 x 10 cm, Sora's 5 x 6; its feet 15 cm wide, Sora's 22.5).
+- **Change** (`sora_dark::Shape`, `place`): a thickness each for shoulder, upper arm, forearm, hand, thigh, shin, foot, toes, neck, chest and hips, eased from one to the next; the collar bones' corners go over from the trunk's map to the arm's. Values per outfit in its `SHAPE`, from cross-sections of Sora's own model at rest (test `dumps_sora_himself`, `SORA_OUT`; `dump` also writes `rest.txt`). Sora's thigh and chest are under loose clothes, so those are judged from renders (Assumption).
+- **Kept**: the baggy trousers and the coat are the outfits' own cut. Dark Mode's coat goes into the legs less (at most 1.34 %, before 2.86 %); it moves faster than 40 cm a frame in 4 clips (before 2; the highest 46.5, before 51.2).
+- **Checked**: renders of both beside Sora in idle and run, close-ups in idle, run and two more clips; `tools/test-affected.sh` 1159 of 1161 (the two that fail are Stage 474's, Riku's casts). **Not checked**: in game.
+
+## Stage 479 (fork branch Re-Re-Reverse/Rebirth): one neck in Riku's Outfit, version 0.198.79 (2026-12-23)
+
+Fork owner, 2026-12-23, on 0.198.78, verbatim: "now  the whole neck is weird".
+
+- **Cause**: Stage 478 put Sora's neck inside Riku's: two surfaces crossing, and Riku's painted flat to hide it. Replaced (`Neck::Under`, `even_neck` are gone).
+- **Change**: only Sora's own neck, untouched. Riku's is left out, and the edge it stood on is joined to the lower rim of Sora's: both have 12 corners, millimetres apart, so each goes to its pair, on the same bone (`sora_riku::lower_rim`, `body`; the build stops if the corners do not pair). The jaw shadow painted at the top of Riku's chest fades into Sora's neck colour over the first triangles (`fade`).
+- **Checked**: renders at 0, 35, 65, 95, 140, 180 degrees in idle, walk, run and another clip, and throat close-ups; `tools/test-affected.sh` 1158 of 1160 (the two that fail are Stage 474's, Riku's casts). **Not checked**: in game.
+
+## Stage 478 (fork branch Re-Re-Reverse/Rebirth): the gap between the jaw and the neck in Riku's Outfit, version 0.198.78 (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim: "there is a gap between the jaw and the neck".
+
+- **Cause**: 0.198.77 left out the front half of Sora's neck, and Riku's neck, fitted to Sora, ends below his jaw: open from about 40 to 90 degrees.
+- **Change** (`sora_dark::Neck::Under`): Sora's whole neck is kept, joined to his jaw, its lower two bones' corners narrower (0.88, 0.75) so it goes inside Riku's. The shadow painted on Riku's neck is evened out to the lit colour of Sora's (`sora_riku::even_neck`), or the join shows as a jagged line.
+- **Checked**: renders at 0, 25, 65, 90, -40, 150 degrees in idle, walk, run and landing; `tools/test-affected.sh` 1158 of 1160 (the two that fail are Stage 474's, Riku's casts). **Not checked**: in game.
+
+## Stage 477 (fork branch Re-Re-Reverse/Rebirth): Sora in Riku's normal outfit, and both of Riku's outfits earned, version 0.198.77 (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim: "id lke to also implement riku normal suit to sora"; "yeah" to the plan (names, unlocks, install). The Dark Mode unlock: "concordo".
+
+- **Ours** (`sora_riku`): Sora's head and hair on Riku's body (`PL0101`), Sora's own 135 bones, player group 71 (free in `Recom.hed`, Checked (files)). Same fit, model and file builders as `sora_dark` (now shared; the Dark Mode model's poses and report came out identical).
+- **Neck**: Riku's (one skin with his chest) with the back half of Sora's under the hair. With only Sora's the background showed inside the collar.
+- **Skin**: Riku's skin pixels scaled to the tone of Sora's own arms.
+- **Straps**: their ends hang from the hip toward the trouser top on four free Sora bones (`l/r_cuffs1`, `l/r_cuffs2`), at their own length. The trouser tops go rigidly with the thighs.
+- **Game**: `sora_costume = riku`; Costumes page "Riku's Outfit". `win::sora_costume` holds the outfits in one table (`OUTFITS`).
+- **Unlocks** (`sora_unlocks`, read from Re:CoM's own story variables, so older saves count): Riku's Outfit at the first Riku Replica win, (0, 0x27) & 0x400000; Dark Mode at the last, (0, 0x25) >= 1260. Checked (files: the exit halls' scripts); not read from a real save yet. Development builds open both with `all_unlock`.
+- **Reviewed** (`model-reviewer`): the front straps folded into the trousers: fixed as above, looked at again by the main session only. Left: a jagged blue edge behind a strongly bent knee, trouser tops that open at the back in wide poses, arms a little darker than the face (as Sora's own).
+- **Checked**: `tools/test-affected.sh` 1158 of 1160 (the two that fail are Stage 474's, Riku's casts), Windows build, offline renders. **Not checked**: in game; cutscenes (event packs do not move the straps' bones this way), the unlocks in a normal build.
+
+## Stage 476 (fork branch Re-Re-Reverse/Rebirth): the huge see-through shape around Sora's Dark Mode outfit, version 0.198.76 (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim (in game, 0.198.75, screenshot in Traverse Town at night): "tem uma sombra do caralho paerando a skin".
+
+- **Seen**: a dark see-through shape several times Sora's size behind him.
+- **Found** (Checked (files)): the model's part without textures had a second draw list (the coat, 1044 vertices). None of the plain parts of the game's player models (groups 0-399) or of the mod's other built models has one. Confirmed in game (fork owner, 2026-12-23: "the dark shape is gone").
+- **Change**: the coat goes in that part's first list; no second list. 3799 vertices there (the mod's largest until now: 3154). A test keeps plain parts to one list.
+- **Checked**: `tools/test-affected.sh` 1154 of 1156 (the two that fail are Stage 474's, Riku's casts), Windows build. In game: the shape is gone.
+
+## Stage 475 (fork branch Re-Re-Reverse/Rebirth): Sora in Riku's Dark Mode outfit, in Vanitas's place, version 0.198.75 (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim: "instead of implementing Vanitas outfit id like to implement Riku Darkmode outfit for Sora"; "yeah!" to the plan (Vanitas's attire off the menu, its code kept).
+
+- **Ours** (`sora_dark`): Sora's head, neck and hair on Dark Riku's body and coat (`PL0201`), on Sora's own 135 bones; player group 61 (Vanitas's before), every file from the player's own `Recom` archive (no BBS). Textures under names of their own (`sr_dark_*`, `n_vn100_*`).
+- **Coat**: his has 45 vertices on 38 bones in flat panels wider than a leg (Stage 412-413: no motion of those clears the legs). Each panel is cut in two and the new column has bones of its own: 43 of Sora's bones this outfit leaves free (cuffs, jacket, hood, belt, chain; no sleeves, or event motions would swing the coat with his arms). A coat corner of his sits at the **lower** end of its bone's link (Checked (files)).
+- **Motion** (`vanitas::coat`, one rule for both coats): Dark Riku's own tails in idle / walk / run / jump / top / fall / land, wind and leg push elsewhere; every link kept off the thigh and shin (radius by height), pressed in by a hand from outside, laid on the floor, smoothed over time.
+- **After the model review** (before the install): the suit's own collar kept (holes beside the neck), his soles (-3.5 cm at rest) put on Sora's floor (boots were 4.7 cm under it), hands out of the coat in the walk, the coat over the floor when he sits or crouches.
+- **Known**: slot 181's knee through the front panel for a moment; slots 182 / 191 go 44 cm under height 0 (not looked at: which action they are is not identified); a hand still crosses the coat in 19 clips, most in slot 31; the coat's fastest moves 40-51 cm a frame (slots 103, 168).
+- **Game**: `sora_costume = default | halloween | dark` (`vanitas` read as `dark`); Costumes page "Dark Mode". Vanitas's attire is not built or offered; `vanitas.rs` stays.
+- **Unlock: not made** (workspace rule 13). Only `all_unlock` (development builds) opens it; save spare bit 0x40 kept for it. Proposed: Sora beating the Riku Replica at the end of his story (not confirmed; its flag not found).
+- **Combinations**: Keyblades and Combat settings as Default Attire (same skeleton, rows and weapon group 2). Halloween Town itself keeps its costume.
+- **Measured** (174 clips, coat samples over 1 cm inside the drawn leg): median 0.8 %, worst 2.9 % (`p001_181`); idle 0.1, walk 0, run 0.1, jump 0.3, fall 0.3.
+- **Checked**: `tools/test-affected.sh` 1153 of 1155 (the two that fail are Stage 474's, Riku's casts), the Windows build, offline renders. **Not checked**: in game; cutscenes and events (Re:CoM's packs move the coat's bones their own way), the camp menu.
+
+## Stage 474 (fork branch Re-Re-Reverse/Rebirth): a costume changed while walking keeps the walk, version 0.198.74 (2026-12-23)
+
+Fork owner, 2026-12-23, verbatim, in game: "reparei que quando ta andando troca de skin e continua andando ele troca e o boneco fica duro deslizando no chão até parar de andar, quando para a animação volta ao normal".
+
+- **Cause**: after the model was built again the mod always asked for the idle row, and the KH1 mover asks for a walk / run only when it starts (`Mover::locomotion`: nothing when the entry already plays), so the idle stayed until the next motion.
+- **Fix** (`riku_skin::Playing`): the row, its time (controller `+0x3C`) and its root motion flag are read before the release and asked for again on the new model; from the start when the new pack's clip is shorter (`rows::resume_start`). Every costume of Sora's, Riku's Keyblade change, and the end of Riku's transformation (the motion he had before it, from its start).
+- **Checked**: `tools/test-affected.sh` 1150 of 1152; the two that fail (`cast_effects_meet_the_gesture`, `casts_end_in_the_next_pose`: Riku's casts) fail the same without this change. The Windows build. **Not checked**: in game.
+
+## Stage 473 (fork branch Re-Re-Reverse/Rebirth): the Vanitas coat collides with the legs, version 0.198.73 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game (on 0.198.71, 472 not yet installed): "ainda ta uma bosta, atravessano as perna e o krl".
+
+- **Collision** (`vanitas::clear`): per frame, each coat link is turned about its upper joint until it clears the thigh and shin capsules (radii 9.5 / 7.5 cm with margin), pushed to the strip's side.
+- **Measured** (coat samples over 1 cm inside a leg, without -> with): idle 7 -> 0 %, run 1.6 -> 0.2, jump 3.8 -> 0, top 4.1 -> 0.6, land 0.8 -> 0.5; **worse**: walk 1.2 -> 2.0, fall 0.4 -> 5.2 % (the spread thighs cross the cloth between strips). A nearest-way-out push measured no better.
+- **Checked**: tests, the Windows build, offline renders. **Not checked**: in game.
+
+## Stage 472 (fork branch Re-Re-Reverse/Rebirth): Vanitas coat on Dark Riku's whole tail rig, version 0.198.72 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim: "corrigiu, mas a saia ainda nn ta boa"; "sim!" to copying Dark Riku's whole rig (strip for strip, link for link; rigid in Re:CoM's own cutscene motions).
+
+- **Rig** (`vanitas::{SKIRT, STRIPS}`): Vanitas's own coat bones (`skt A..D` per side, `B_skt`) map onto Dark Riku's `skt1..4` / `s_skt1`; 20 links below the hips are carried by trunk bones Sora's Vanitas mesh leaves free (hood, jacket), placed per frame in `PL0061.ANN` (rotation and translation). Replaces the six two-part panels on the trouser flaps.
+- **Motion**: idle / walk / run / jump / top / fall / land take each link's turn from Dark Riku's clip; other clips the wind spring, more at each link down.
+- **Cutscenes**: Re:CoM's event packs animate those trunk bones their own way: the coat follows the trunk there. Camp menu and events not checked.
+- **Checked**: tests, the Windows build, offline renders. **Not checked**: in game.
+
+## Stage 471 (fork branch Re-Re-Reverse/Rebirth): Vanitas attire's own texture names, version 0.198.71 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game: "bugou pra krl a skin default do sora!"; then "ajustou o modelo da skin default e zoou a cara da skin do sora Vanitas!".
+
+- **Cause** (confirmed: the owner, on 0.198.71, "corrigiu"): group 61's RTM and TXA carried Sora's textures under the same names (`n_zz100_01` / `_02`); Re:CoM finds textures by name across loaded groups, so after a change in place (both groups loaded) one Sora took the other's.
+- **Fix**: the group's copies are `n_vn100_*` (MDL, RTM, PC textures, its own `.TXA`). Rule for any new costume group: no texture name shared with another group that can be loaded at the same time.
+- **Checked**: tests, the Windows build. **Not checked**: in game.
+
+## Stage 470 (fork branch Re-Re-Reverse/Rebirth): Vanitas skirt as Dark Riku's tails; the belt rides the thighs, version 0.198.70 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game: "preciso que fica mais parceido com a saia do riku no Darkmode... principalemnte em posições de pulo a saia, e o cinto em X ainda está atravessand pernas".
+
+- **Skirt**: in idle, walk, run, jump, top, fall and land (`vanitas::ROLES`) each panel's two flaps take the turn of Dark Riku's own tail chains on that side (`PL0201` model and pack), relative to the hips, with the thigh's push; limits 68 (back) / 42 (front) / 52 (sideways) deg. Other clips keep the wind spring. Role slots: Assumption from the manifest's KH1 requests, not checked in game.
+- **Belt**: the straps' lower ends and clasps rest where the hips put them and are bound to the thigh bones.
+- **Checked**: tests, the Windows build, offline renders. **Not checked**: in game.
+
+## Stage 469 (fork branch Re-Re-Reverse/Rebirth): Vanitas attire: the X belt's faces, the skirt moves, version 0.198.69 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game: "pescoço resolvido o sinto ainda ta uma bosta, e falta a física da saisa".
+
+- **Belt**: the source has a lit front and a dark back in the same place (straps, clasps); drawn on both sides each, the backs covered the clasps. Each face now keeps its side (Re:CoM's flag `0x20` = the winding's side, as BBS's); only single sheets (the coat) get a back. **A renderer that does not cull back faces does not show this**: renders of a model must cull as the game does.
+- **Skirt**: the spring of Riku's tails is driven by the root's acceleration, near zero in Sora's on-the-spot clips: it did not move. `vanitas::skirt` now drives each panel by the leg's push, the wind of the run (speed read from the foot on the floor) with a flutter, a standing sway, through a soft spring (constants: Assumption).
+- **Checked**: tests, the Windows build, offline renders with back faces culled. **Not checked**: in game.
+
+## Stage 468 (fork branch Re-Re-Reverse/Rebirth): Vanitas attire: neck, crossed belt, skirt motion, version 0.198.68 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game: "ficopu bem melhor, entretanto o pescoço ficou esquisito [...] a pele do pesoço sai pela gola da armadura... além disso o cinto em X ficou estranho [...] a saia está sem, física, poderia ser igual a física da saia do riku".
+
+- **Neck**: Sora's neck triangles (all corners on `neck*`) are drawn with a texel of the suit's black neck (a turtleneck).
+- **Belt**: the straps' ends (front thigh-bone vertices above source height 0.80) stay with the hips.
+- **Skirt**: group 61 has its own motion pack (`PL0061.ANN`, Sora's extended pack; `vanitas::skirt`): each of the six panels (`*_cuffs1..6`) hangs from the hips, pushed by its leg only toward its side (up to 48 / 30 deg), with the coat tails' spring (`tails::follow_through`, 8 / 18 / 12 deg). Constants: Assumption, from renders. Field event packs are Re:CoM's (their flap motion is Re:CoM's).
+- **Checked**: Windows build, tests, offline posed renders. **Not checked**: in game.
+
+## Stage 467 (fork branch Re-Re-Reverse/Rebirth): a leftover marker file forced the party on and crashed battles, version 0.198.67 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim: "todos esses crashes anote as causas para não repetir nunca mais!"
+
+- Cause, proof and rules: `docs/crash-causes.md` 1. `party_members` alone turns the party on; `dev-install.sh` keeps symbols.
+- **Checked**: the Windows build. **Not checked**: in game.
+
+## Stage 466 (fork branch Re-Re-Reverse/Rebirth): Vanitas attire: Keyblade, no door, fit, version 0.198.66 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim, in game: "pior que funcionou... mas tem como usar a skin sem passar por porta? fizemos isso com o RIku, mas temos alguns defeitos com o vanitas ainda, a keyblade não aparece pra ele e o modelo ta todo calombado".
+
+- **Keyblade**: Re:CoM's weapon group is the body's + 1 (`0x140224BA0`, `table[char] + 1`): 62 for group 61, no group. `sora_costume::weapon_group` turns it into Sora's own 2.
+- **No door**: at the camp's close (else at Sora's next frame in the field, standing / walking / running) the model is released and built again as Riku's (`riku_skin::{release, clear_node, rebuild_model}`, Sora's bone names), then the weapon (`models::rebuild_weapon`).
+- **Fit**: every source weight blends a vertex's rest place; the trunk is one continuous map; chest and arms thinner; the elbow helper bone `*_ctl_ude1` split by side (all on the forearm it swung out as blades in the run).
+- **Checked**: the Windows build, tests, offline posed renders. **Not checked**: in game.
+
+## Stage 465 (fork branch Re-Re-Reverse/Rebirth): Sora in Vanitas's attire (BBS), version 0.198.65 (2026-12-13)
+
+Fork owner, 2026-12-13, verbatim: "no mod de kh recom, quero implementar a roupa do Vanitas pro Sora"; "mas e roupa é para o SORA!"; "não pode implementar direto no mod [...] como eu vou testar com o Sora se não assim?"
+
+- **Ours** (`vanitas`): Sora's head, neck and hair (`PL0001`) with BBS FM's Vanitas body (`chara/high/h10ex`, `bbs_fourth`, texture `h10ex00`; no helmet, no keyblade), one bone per vertex on Sora's skeleton; the coat skirt hangs from the hip and his trouser flaps. New player group 61 (`.MDL`, `.RTM`); motions, events, sounds and face stay Sora's rows.
+- **Game**: `sora_costume = default | halloween | vanitas` (Costumes page). Halloween Town itself (char 2) keeps Re:CoM's costume.
+- **Unlock: not made** (workspace rule 13). Only `all_unlock` (development builds) opens it; save spare bit 0x40 is kept for it. Proposed: Sora beating the Riku Replica at the end of his story (not confirmed by the owner; its flag not yet found).
+- **Checked**: tests, the Windows build, offline posed renders (idle, run, jump). **Not checked**: in game.
 
 ## Stage 464 (fork branch Re-Re-Reverse/Rebirth): DDD Riku's Guard, casts and hair from the player's install, version 0.198.64 (2026-12-13)
 

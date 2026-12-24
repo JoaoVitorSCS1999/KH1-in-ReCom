@@ -15,7 +15,7 @@
 use super::{log, va};
 use crate::riku_skin::{self as rs, Look, Skin};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering, AtomicI32};
 use std::sync::OnceLock;
 
 static SKINS: OnceLock<Vec<Skin>> = OnceLock::new();
@@ -600,7 +600,7 @@ type DeferFn = unsafe extern "win64" fn(usize);
 /// then pointer and count 0. The next bind (`0x140270030`) or attach (`0x1402ABD20`) allocates it
 /// again at the right size (`0x14023EBE0` allocates only at count 0, and never resizes: 0.155.0's
 /// bug, the node kept Riku's 102 for Dark Riku's 128 bones and the other way round).
-unsafe fn clear_node(n: usize) {
+pub(super) unsafe fn clear_node(n: usize) {
     if n == 0 {
         return;
     }
@@ -650,7 +650,7 @@ type BoneFn = unsafe extern "win64" fn(usize, *const u8, u32) -> i32;
 type MtxFn = unsafe extern "win64" fn(usize, u32) -> usize;
 type AttachFn = unsafe extern "win64" fn(usize, u32, usize);
 
-unsafe fn callees_ok(b: usize) -> bool {
+pub(super) unsafe fn callees_ok(b: usize) -> bool {
     match CALLEES.load(Ordering::Relaxed) {
         1 => true,
         2 => false,
@@ -679,8 +679,44 @@ unsafe fn vdel(obj: usize, flags: u32) {
     }
 }
 
+/// The motion a player is in, to go on with after his model is built again (0.198.74; fork owner, 2026-12-23: "quando ta
+/// andando troca de skin e continua andando ele troca e o boneco fica duro deslizando no chão"): the KH1 mover asks for a
+/// walk only when it starts, so the idle row asked for here stayed until the next motion.
+#[derive(Clone, Copy)]
+pub(super) struct Playing {
+    row: i32,
+    /// The controller's time (`+0x3C`, Re:CoM units).
+    time: i32,
+    /// Played with root motion (controller `+0x52 & 8`, set by `0x14024E8B0`; Checked (decomp)).
+    root: u64,
+}
+
+impl Playing {
+    /// Read before [`release`].
+    pub(super) unsafe fn of(e: usize) -> Playing {
+        use super::movement::p;
+        let c: usize = rd(e + p::CTRL);
+        let row = rd::<i32>(e + p::ROW).max(0);
+        if c == 0 {
+            return Playing { row, time: 0, root: 0 };
+        }
+        Playing { row, time: rd(c + 0x3C), root: (rd::<u16>(c + 0x52) >> 3 & 1) as u64 }
+    }
+
+    /// Asked for on the new model, where it was; from its start when the new pack's clip is shorter (controller `+0x48`: the
+    /// clip's length, written by the start `0x14024E9F0`; Checked (decomp)).
+    pub(super) unsafe fn go_on(self, e: usize) {
+        use super::movement::{p, MotionFn, MOTION_REQUEST};
+        func::<MotionFn>(MOTION_REQUEST)(e, self.row, 0, self.root, 0, 0, self.time);
+        let c: usize = rd(e + p::CTRL);
+        if c != 0 && self.time != 0 && crate::rows::resume_start(self.time, rd(c + 0x48)) == 0 {
+            func::<MotionFn>(MOTION_REQUEST)(e, self.row, 0, self.root, 0, 0, 0);
+        }
+    }
+}
+
 /// Step 1: the model part released as `0x1401A2440` releases it.
-unsafe fn release(e: usize) {
+pub(super) unsafe fn release(e: usize) {
     let parts: usize = rd(e + 0xB0);
     if parts != 0 {
         if rd::<u64>(parts - 0x10) == 0 {
@@ -720,6 +756,26 @@ unsafe fn base_of(rva: u32) -> usize {
 /// Steps 2..5 for group `g`. False when Re:CoM's model load refused (the entity then has no model
 /// until the next room builds the player again).
 unsafe fn rebuild(e: usize, g: u16) -> bool {
+    if !rebuild_model(e, g, &BONE_FIELDS) {
+        return false;
+    }
+    // Step 4.
+    let w: usize = rd(e + WEAPON);
+    let bone: i32 = rd(e + 0x3A0);
+    if w != 0 && bone >= 0 {
+        wr::<i32>(w + WEAPON_BONE, bone);
+        // Its node's one matrix still names the old array: made again by the attach.
+        clear_node(rd(w + 8));
+        let m = func::<MtxFn>(0x002A_BB20)(e, bone as u32);
+        func::<AttachFn>(0x002A_BD20)(w, 1, m);
+    }
+    // Step 5: the idle row.
+    func::<super::movement::MotionFn>(super::movement::MOTION_REQUEST)(e, 1, 0, 0, 0, 0, 0);
+    true
+}
+
+/// Steps 2 and 3 for group `g`, with the player's bones by name (`fields`: entity offset, name). Riku's and Sora's costumes.
+pub(super) unsafe fn rebuild_model(e: usize, g: u16, fields: &[(usize, &[u8])]) -> bool {
     let id = 10000 + g as u32;
     if func::<LoadFn>(0x001A_5110)(e, id, 1) == 0 {
         return false;
@@ -754,22 +810,10 @@ unsafe fn rebuild(e: usize, g: u16) -> bool {
     func::<FlagFn>(0x001A_6B70)(e, 1);
     wr::<u32>(e + GROUP, g as u32);
     func::<RebindFn>(0x001F_4240)(e, rd::<u32>(e + CHAR));
-    for (off, name) in BONE_FIELDS {
+    for &(off, name) in fields {
         let i = func::<BoneFn>(0x001A_4450)(e, name.as_ptr(), 0);
         wr::<i32>(e + off, i);
     }
-    // Step 4.
-    let w: usize = rd(e + WEAPON);
-    let bone: i32 = rd(e + 0x3A0);
-    if w != 0 && bone >= 0 {
-        wr::<i32>(w + WEAPON_BONE, bone);
-        // Its node's one matrix still names the old array: made again by the attach.
-        clear_node(rd(w + 8));
-        let m = func::<MtxFn>(0x002A_BB20)(e, bone as u32);
-        func::<AttachFn>(0x002A_BD20)(w, 1, m);
-    }
-    // Step 5: the idle row.
-    func::<super::movement::MotionFn>(super::movement::MOTION_REQUEST)(e, 1, 0, 0, 0, 0, 0);
     true
 }
 
@@ -816,13 +860,15 @@ unsafe fn try_swap(b: usize) -> bool {
     let sk = skins();
     let (lnow, lg) = (rs::look_of(&sk, now as u16), rs::look_of(&sk, g));
     if TRANS_PL.load(Ordering::Relaxed) == 0 && lnow.dark == lg.dark && lnow.halloween == lg.halloween {
+        let playing = Playing::of(e);
         swap_now(b, e, g);
         weapon_appear(e);
-        func::<super::movement::MotionFn>(super::movement::MOTION_REQUEST)(e, 1, 0, 0, 0, 0, 0);
+        playing.go_on(e);
         return true;
     }
     // 0.155.2: Riku's own transformation first; the model changes at its end (`transition`).
     if TRANS_PL.load(Ordering::Relaxed) == 0 {
+        TRANS_ROW.store(Playing::of(e).row, Ordering::Relaxed);
         func::<super::movement::MotionFn>(super::movement::MOTION_REQUEST)(e, TRANSFORM_ROW, -1, 0, 0, 0, 0);
         TRANS_PL.store(e, Ordering::Relaxed);
         TRANS_FRAMES.store(0, Ordering::Relaxed);
@@ -928,6 +974,8 @@ const TRANSFORM_MAX: u32 = 300;
 /// The player playing the transformation (0: none).
 static TRANS_PL: AtomicUsize = AtomicUsize::new(0);
 static TRANS_FRAMES: AtomicU32 = AtomicU32::new(0);
+/// The action row Riku played when the transformation started.
+static TRANS_ROW: AtomicI32 = AtomicI32::new(1);
 type EndFn = unsafe extern "win64" fn(usize) -> u32;
 
 /// Phase of the transformation: 0 Riku's crouch (row 0x37), 1 Dark Riku's flip (0.155.3).
@@ -1021,12 +1069,12 @@ unsafe fn transform_fx(b: usize, e: usize) {
     }
 }
 
-/// The transformation's end: Riku's idle, the move exe his again.
+/// The transformation's end: the motion Riku had before it from its start, the move exe his again.
 unsafe fn finish(e: usize) -> bool {
     TRANS_PL.store(0, Ordering::Relaxed);
     TRANS_PHASE.store(0, Ordering::Relaxed);
     PENDING.store(false, Ordering::Relaxed);
-    func::<super::movement::MotionFn>(super::movement::MOTION_REQUEST)(e, 1, 0, 0, 0, 0, 0);
+    Playing { row: TRANS_ROW.load(Ordering::Relaxed), time: 0, root: 0 }.go_on(e);
     true
 }
 

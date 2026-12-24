@@ -202,6 +202,8 @@ pub fn install(b: usize) {
                 planned
             }
         };
+        // Sora in Riku's outfits: their groups copy Sora's rows.
+        let planned = super::sora_costume::add_rows(planned);
         // 0.197.4: Riku's event pack copies for the KH2 hair (one `.ANN` row each)
         let packs = super::riku_skin::event_packs();
         let planned = match crate::riku_skin::add_event_rows(planned.clone(), packs) {
@@ -220,6 +222,7 @@ pub fn install(b: usize) {
             }
         };
         let skin_rows = planned.iter().any(|r| skins.iter().any(|s| s.skin == r.group));
+        let planned_rows = planned.clone();
         let Some(table) = build_rows(&planned) else {
             log("keyblades: PLAYER table copy failed; no model swap");
             return;
@@ -248,6 +251,7 @@ pub fn install(b: usize) {
         }
         let _ = MODELS.set(m);
         INSTALLED.store(true, Ordering::Release);
+        super::sora_costume::rows_in(&planned_rows);
         if skin_rows {
             // 0.156.0: the costume is decided at each room build (the save's unlock).
             super::riku_skin::rows_in();
@@ -294,6 +298,27 @@ pub(super) unsafe fn group_ready(g: u16) -> bool {
 pub(super) unsafe fn queue_group(g: u16) {
     if queue_if_missing(g) {
         log(&format!("riku skin: group {g} queued for the costume"));
+    }
+}
+
+/// Sora's weapon for his char `ch` can be built now (its group loaded); queues it otherwise.
+pub(super) unsafe fn weapon_ready(ch: i32) -> bool {
+    let Some(r) = km::recom_group_for_char(ch) else { return true };
+    let want = wanted(r).unwrap_or(r);
+    if loaded(want) {
+        return true;
+    }
+    request(want);
+    queue_if_missing(want);
+    false
+}
+
+/// Sora's weapon built again after his model was (the old one points into the freed matrices).
+pub(super) unsafe fn rebuild_weapon(pl: usize, ch: i32) {
+    let Some(r) = km::recom_group_for_char(ch) else { return };
+    let weapon: usize = rd(pl + PL_WEAPON);
+    if weapon != 0 && rd::<usize>(weapon) == va(base(), WEAPON_VTABLE) {
+        rebuild(pl, weapon, ch, wanted(r).unwrap_or(r));
     }
 }
 
@@ -468,7 +493,8 @@ pub unsafe extern "win64" fn weapon_model(weapon: usize, category: i32, group: i
     if !INSTALLED.load(Ordering::Acquire) || category != km::CATEGORY as i32 || !sora || !(0..=0xFFFF).contains(&group) {
         return o(weapon, category, group, flags);
     }
-    let requested = group as u16;
+    // Re:CoM's weapon group is the body's + 1 (`0x140224BA0`): for Sora in one of Riku's outfits that is no group, so it is Sora's own 2.
+    let requested = super::sora_costume::weapon_group(group as u16);
     let mut g = requested;
     if let Some(w) = wanted(requested).filter(|w| *w != requested) {
         if loaded(w) {
@@ -504,6 +530,8 @@ pub unsafe extern "win64" fn camp_field(field: usize, open: i32, a3: usize, a4: 
         camp_closed();
     }
     if open == 0 {
+        // Sora's costume chosen in the camp: changed in place now.
+        super::sora_costume::camp_closed(base());
         // Riku's costume chosen in the camp: changed in place now (0.155.0).
         super::riku_skin::camp_closed(base());
         // The MP bar shows a Keyblade's max MP (or the setting) changed in the camp.

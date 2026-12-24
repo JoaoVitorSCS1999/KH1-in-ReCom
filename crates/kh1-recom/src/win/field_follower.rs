@@ -146,8 +146,8 @@ type BoneFn = unsafe extern "win64" fn(usize, i32) -> usize;
 type MotionFn = unsafe extern "win64" fn(usize, u32, u32, u32, i32, u32, u32);
 
 pub(super) unsafe fn install(image: usize, game_dir: &Path, live: &Path, on: bool) {
-    // The setting, or the marker file of the earlier test builds.
-    if !on && !game_dir.join("kh1-recom-donald-pilot").is_file() {
+    // The setting alone (`docs/crash-causes.md` 1: an old test marker file forced the party on and crashed battles).
+    if !on {
         return;
     }
     let ready = [0, 1].map(|i| match place_motion_pack(game_dir, live, &friends::FRIENDS[i]) {
