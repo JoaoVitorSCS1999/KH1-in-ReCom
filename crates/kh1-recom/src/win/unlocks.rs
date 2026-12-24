@@ -119,6 +119,15 @@ pub unsafe fn riku_hall_bits() -> Option<u32> {
     Some(super::movement::func::<VarGetFn>(VAR_GET)(0, 0x2A) as u32)
 }
 
+/// Sora's story step and bits (`crate::sora_unlocks`), None in Riku's story, without a save or before the variable reader is checked.
+pub unsafe fn sora_story() -> Option<(i32, u32)> {
+    if !INSTALLED.load(Ordering::Acquire) || super::stats::riku_story() || rd::<usize>(va(base(), crate::keyblades::SAVE_PTR)) == 0 {
+        return None;
+    }
+    let get = super::movement::func::<VarGetFn>(VAR_GET);
+    Some((get(0, crate::sora_unlocks::STEP) as i32, get(0, crate::sora_unlocks::BITS) as u32))
+}
+
 /// Riku's spell levels in his story (0.198.0, `crate::riku_unlocks`): derived from Re:CoM's save (the floor label (0, 0x35), his
 /// boss cards' discovery state, the hall scripts' bits (0, 0x2A)), merged into his save's spell bytes of our block (free in Riku's
 /// save; never lowered), each rise logged. Run at a boss card's first pickup and at each room / battle build

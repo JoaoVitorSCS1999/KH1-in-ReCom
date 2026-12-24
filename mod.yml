@@ -2,8 +2,10 @@ title: KH1 Combat in Re:Chain of Memories
 originalAuthor: PM
 game: Recom
 description: >-
-  Kingdom Hearts 1 Final Mix's combat for Sora in Kingdom Hearts Re:Chain of Memories (PC, Steam,
-  KINGDOM HEARTS HD 1.5+2.5 ReMIX), built into Re:CoM's own systems. Needs KH1 Final Mix installed
+  Kingdom Hearts 1 Final Mix's real-time combat for Sora, and for Riku in Reverse/Rebirth, in Kingdom
+  Hearts Re:Chain of Memories (PC, Steam, KINGDOM HEARTS HD 1.5+2.5 ReMIX), built into Re:CoM's own
+  systems. JoaoVitorSCS1999's fork of PM2CRAZY's mod: adds Riku's combat, Dark Mode, and costumes and
+  hair unlocked through the story. Needs KH1 Final Mix installed
   in the same collection, and Panacea. On the first launch (and after an update of the mod or the
   game) the mod builds its KH1 files from your own KH1 and Re:CoM files: a window shows the
   progress and the game starts by itself when it is done (a minute or two). No game files are

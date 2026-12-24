@@ -206,6 +206,25 @@ impl Stance {
     }
 }
 
+/// Where a motion goes on after the model was built again (0.198.74): its old time while the clip of the new group's pack is
+/// longer than that, else its start.
+pub fn resume_start(time: i32, new_len: i32) -> i32 {
+    if (0..new_len).contains(&time) {
+        time
+    } else {
+        0
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn a_motion_goes_on_only_inside_the_new_clip() {
+    assert_eq!(resume_start(600, 1500), 600);
+    assert_eq!(resume_start(1500, 1500), 0);
+    assert_eq!(resume_start(-50, 1500), 0);
+    assert_eq!(resume_start(10, 0), 0);
+}
+
 /// The Re:CoM row for a KH1 request, and whether it is played with root motion. `None`: no row
 /// (a KH1-only clip the pack lacks): the caller keeps the current motion.
 pub fn row_for(req: u16, s: &Stance, ext: &Extension) -> Option<(u32, bool)> {

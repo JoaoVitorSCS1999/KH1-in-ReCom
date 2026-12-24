@@ -56,6 +56,10 @@ pub mod ddd_fx;
 pub mod ddd_hair;
 pub mod terra;
 pub mod bbs_hair;
+/// Sora in Riku's Dark Mode outfit.
+pub mod sora_dark;
+pub mod sora_riku;
+pub mod vanitas;
 pub mod kh2_hair;
 pub mod kh2_motion;
 pub mod kh2_hair_rig;

@@ -2,7 +2,7 @@
 
 Branch `Re-Re-Reverse/Rebirth`. KH1's rules: workspace `knowledge/KH1/kh1-party-{field,battle,growth}.md`.
 Re:CoM's side: `knowledge/ReCoM/recom-party-followers.md`. Owner: "vc tem que mapear e implementar tudo"
-(2026-12-12). Opt-in while unfinished: the marker file `kh1-recom-donald-pilot` next to the game.
+(2026-12-12). Opt-in while unfinished: `party_members = on` only (the old marker file no longer works; `crash-causes.md` 1).
 
 **The rule**: as in KH1, exactly. Read KH1's rule, then port it; no invented values
 (`docs/design-philosophy-instructions.md` § Donald and Goofy are KH1's).
